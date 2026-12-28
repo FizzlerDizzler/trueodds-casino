@@ -61,6 +61,38 @@ const splitBJ = E.settleBlackjackHand(
 assert.equal(splitBJ.outcome, 'win');
 assert.equal(splitBJ.returned, 200);
 
+// Roulette inside bet unit tests
+assert.deepEqual(E.evaluateRouletteBet({ type: 'split', value: [4, 7], amount: 10 }, 7), {
+  won: true, laPartageRefund: false, returned: 180, profit: 170,
+});
+assert.deepEqual(E.evaluateRouletteBet({ type: 'street', value: [0, 2, 3], amount: 10 }, 2), {
+  won: true, laPartageRefund: false, returned: 120, profit: 110,
+});
+assert.deepEqual(E.evaluateRouletteBet({ type: 'corner', value: [25, 26, 28, 29], amount: 10 }, 28), {
+  won: true, laPartageRefund: false, returned: 90, profit: 80,
+});
+assert.deepEqual(E.evaluateRouletteBet({ type: 'line', value: [1, 2, 3, 4, 5, 6], amount: 10 }, 6), {
+  won: true, laPartageRefund: false, returned: 60, profit: 50,
+});
+assert.equal(E.ROULETTE_CALL_BETS.voisins.bets.reduce((s, b) => s + b.mult, 0), 9);
+assert.equal(E.ROULETTE_CALL_BETS.tiers.bets.reduce((s, b) => s + b.mult, 0), 6);
+assert.equal(E.ROULETTE_CALL_BETS.orphelins.bets.reduce((s, b) => s + b.mult, 0), 5);
+assert.equal(E.ROULETTE_CALL_BETS.zeroGame.bets.reduce((s, b) => s + b.mult, 0), 4);
+
+// Blackjack Perfect Pairs unit tests
+assert.equal(E.evaluatePerfectPairs([{ rank: 'K', suit: 'spades' }, { rank: 'K', suit: 'spades' }], 10).mult, 25);
+assert.equal(E.evaluatePerfectPairs([{ rank: 'K', suit: 'spades' }, { rank: 'K', suit: 'clubs' }], 10).mult, 12);
+assert.equal(E.evaluatePerfectPairs([{ rank: 'K', suit: 'spades' }, { rank: 'K', suit: 'hearts' }], 10).mult, 6);
+assert.equal(E.evaluatePerfectPairs([{ rank: 'K', suit: 'spades' }, { rank: 'Q', suit: 'spades' }], 10).won, false);
+
+// Blackjack 21+3 unit tests
+assert.equal(E.evaluate21Plus3([{ rank: '7', suit: 'hearts' }, { rank: '7', suit: 'hearts' }], { rank: '7', suit: 'hearts' }, 10).mult, 100);
+assert.equal(E.evaluate21Plus3([{ rank: 'A', suit: 'spades' }, { rank: '2', suit: 'spades' }], { rank: '3', suit: 'spades' }, 10).mult, 40);
+assert.equal(E.evaluate21Plus3([{ rank: '9', suit: 'spades' }, { rank: '9', suit: 'hearts' }], { rank: '9', suit: 'clubs' }, 10).mult, 30);
+assert.equal(E.evaluate21Plus3([{ rank: 'Q', suit: 'hearts' }, { rank: 'K', suit: 'spades' }], { rank: 'A', suit: 'clubs' }, 10).mult, 10);
+assert.equal(E.evaluate21Plus3([{ rank: '2', suit: 'diamonds' }, { rank: '8', suit: 'diamonds' }], { rank: 'K', suit: 'diamonds' }, 10).mult, 5);
+assert.equal(E.evaluate21Plus3([{ rank: '2', suit: 'diamonds' }, { rank: '8', suit: 'hearts' }], { rank: 'K', suit: 'spades' }, 10).won, false);
+
 console.log('All unit tests PASSED.\n');
 
 console.log('=== 2. Roulette Monte Carlo (100,000 spins) ===');
@@ -91,10 +123,11 @@ console.log(`Red La Partage RTP: ${((redReturnedLP / redWagered) * 100).toFixed(
 console.log(`Straight 17 RTP:    ${((straightReturned / straightWagered) * 100).toFixed(2)}% (theoretical 97.30%)\n`);
 assert.ok(chiSq < 75, `Chi-square too high: ${chiSq}`);
 
-console.log('=== 3. Blackjack Monte Carlo (50,000 rounds, Basic Strategy) ===');
+console.log('=== 3. Blackjack Monte Carlo (50,000 rounds, Basic Strategy + Side Bets) ===');
 const ROUNDS = 50000;
 let shoe = E.createShoe(E.NUM_DECKS);
 let bjWagered = 0, bjReturned = 0, naturalBJs = 0;
+let ppWagered = 0, ppReturned = 0, p3Wagered = 0, p3Returned = 0;
 
 for (let i = 0; i < ROUNDS; i++) {
   if (shoe.length <= E.CUT_CARD_REMAINING) {
@@ -105,6 +138,12 @@ for (let i = 0; i < ROUNDS; i++) {
   const dUp = dealerCards[0];
   const dValInitial = E.handValue(dealerCards);
   if (E.handValue(hands[0].cards).isBlackjack) naturalBJs++;
+
+  // Side bets evaluated on deal
+  ppWagered += 10;
+  ppReturned += E.evaluatePerfectPairs(hands[0].cards, 10).returned;
+  p3Wagered += 10;
+  p3Returned += E.evaluate21Plus3(hands[0].cards, dUp, 10).returned;
 
   // Dealer peeks on A or 10
   if (dValInitial.isBlackjack) {
@@ -160,7 +199,13 @@ for (let i = 0; i < ROUNDS; i++) {
 
 const bjRtp = (bjReturned / bjWagered) * 100;
 const bjRate = (naturalBJs / ROUNDS) * 100;
+const ppRtp = (ppReturned / ppWagered) * 100;
+const p3Rtp = (p3Returned / p3Wagered) * 100;
 console.log(`Blackjack Basic Strategy RTP: ${bjRtp.toFixed(2)}% (theoretical ~99.57%)`);
 console.log(`Natural Blackjack rate:       ${bjRate.toFixed(2)}% (theoretical ~4.75%)`);
+console.log(`Perfect Pairs RTP:            ${ppRtp.toFixed(2)}% (theoretical ~95.90%)`);
+console.log(`21+3 Side Bet RTP:            ${p3Rtp.toFixed(2)}% (theoretical ~96.76%)`);
 assert.ok(bjRtp > 97.5 && bjRtp < 101.5, `Unexpected BJ RTP: ${bjRtp}`);
+assert.ok(ppRtp > 90 && ppRtp < 102, `Unexpected Perfect Pairs RTP: ${ppRtp}`);
+assert.ok(p3Rtp > 88 && p3Rtp < 105, `Unexpected 21+3 RTP: ${p3Rtp}`);
 console.log('\nALL ODDS & MATH VERIFICATIONS PASSED.');

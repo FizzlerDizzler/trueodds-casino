@@ -52,15 +52,15 @@
 
   // Balanced symbol weights tuned via Monte Carlo sweep to ~96.5% total RTP
   const BASE_WEIGHTS = [
-    { value: 'BANANA', weight: 20.5 },
-    { value: 'GRAPE', weight: 19.0 },
+    { value: 'BANANA', weight: 21.7 },
+    { value: 'GRAPE', weight: 20.1 },
     { value: 'MELON', weight: 16.5 },
     { value: 'PLUM', weight: 14.5 },
-    { value: 'APPLE', weight: 12.9 },
-    { value: 'BLUE', weight: 9.5 },
-    { value: 'GREEN', weight: 7.0 },
-    { value: 'PURPLE', weight: 4.5 },
-    { value: 'HEART', weight: 1.8 },
+    { value: 'APPLE', weight: 13.0 },
+    { value: 'BLUE', weight: 9.7 },
+    { value: 'GREEN', weight: 7.2 },
+    { value: 'PURPLE', weight: 4.7 },
+    { value: 'HEART', weight: 2.3 },
     { value: 'SCATTER', weight: 2.3 },
   ];
 
@@ -71,33 +71,33 @@
 
   // Free Spins adds rainbow multiplier bombs
   const FREE_SPIN_WEIGHTS = [
-    { value: 'BANANA', weight: 20.5 },
-    { value: 'GRAPE', weight: 19.0 },
+    { value: 'BANANA', weight: 21.7 },
+    { value: 'GRAPE', weight: 20.1 },
     { value: 'MELON', weight: 16.5 },
     { value: 'PLUM', weight: 14.5 },
-    { value: 'APPLE', weight: 12.9 },
-    { value: 'BLUE', weight: 9.5 },
-    { value: 'GREEN', weight: 7.0 },
-    { value: 'PURPLE', weight: 4.5 },
-    { value: 'HEART', weight: 1.8 },
+    { value: 'APPLE', weight: 13.0 },
+    { value: 'BLUE', weight: 9.7 },
+    { value: 'GREEN', weight: 7.2 },
+    { value: 'PURPLE', weight: 4.7 },
+    { value: 'HEART', weight: 2.3 },
     { value: 'SCATTER', weight: 2.1 },
-    { value: 'BOMB', weight: 4.4 },
+    { value: 'BOMB', weight: 4.8 },
   ];
 
   // Candy bomb multiplier distribution (2x–100x)
   const BOMB_MULT_WEIGHTS = [
-    { value: 2, weight: 24 },
-    { value: 3, weight: 19 },
-    { value: 4, weight: 15 },
+    { value: 2, weight: 22 },
+    { value: 3, weight: 18 },
+    { value: 4, weight: 14 },
     { value: 5, weight: 12 },
     { value: 6, weight: 8 },
     { value: 8, weight: 6 },
-    { value: 10, weight: 5 },
-    { value: 15, weight: 3.5 },
-    { value: 20, weight: 2.5 },
-    { value: 25, weight: 2.0 },
-    { value: 50, weight: 1.8 },
-    { value: 100, weight: 1.2 },
+    { value: 10, weight: 5.5 },
+    { value: 15, weight: 4.0 },
+    { value: 20, weight: 3.2 },
+    { value: 25, weight: 2.8 },
+    { value: 50, weight: 2.5 },
+    { value: 100, weight: 2.0 },
   ];
 
   const MAX_WIN_CAP = 21100; // Authentic Sweet Bonanza 21,100x cap

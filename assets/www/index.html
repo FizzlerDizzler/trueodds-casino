@@ -51,6 +51,7 @@
           <!-- Center Banner & Strategy Hint -->
           <div class="bj-center">
             <div class="result-banner hidden" id="bj-banner"></div>
+            <div class="side-result-pill hidden" id="bj-side-banner"></div>
             <div class="hint-pill hidden" id="bj-hint-pill"></div>
           </div>
 
@@ -59,11 +60,11 @@
             <div class="player-hands" id="bj-player-hands"></div>
           </div>
 
-          <!-- Insurance Prompt Overlay -->
+          <!-- Insurance / Even Money Prompt Overlay -->
           <div class="insurance-bar hidden" id="bj-insurance-bar">
             <div class="ins-copy">
-              <strong>Insurance?</strong>
-              <span id="bj-ins-detail">Dealer shows Ace • Pays 2:1 (7.69% house edge)</span>
+              <strong id="bj-ins-title">Insurance?</strong>
+              <span id="bj-ins-detail">Dealer shows Ace • Pays 2:1 (~7.4% house edge)</span>
             </div>
             <div class="ins-actions">
               <button class="btn btn-gold btn-sm" id="bj-ins-yes" type="button">Buy</button>
@@ -76,6 +77,16 @@
         <div class="control-dock">
           <!-- Betting Mode -->
           <div id="bj-bet-controls" class="bet-controls">
+            <div class="bj-side-bets-row">
+              <button class="side-bet-pill" id="bj-pp-btn" type="button">
+                <span class="sb-pill-title">PERFECT PAIRS <small>up to 25:1</small></span>
+                <span class="sb-pill-val" id="bj-pp-val">$0</span>
+              </button>
+              <button class="side-bet-pill" id="bj-21p3-btn" type="button">
+                <span class="sb-pill-title">21+3 <small>up to 100:1</small></span>
+                <span class="sb-pill-val" id="bj-21p3-val">$0</span>
+              </button>
+            </div>
             <div class="bet-summary-row">
               <div class="bet-total">
                 <span class="label">BET</span>
@@ -88,7 +99,7 @@
               <button class="btn btn-gold btn-deal" id="bj-deal-btn" type="button" disabled>DEAL</button>
             </div>
             <div class="chip-rack" id="bj-chip-rack">
-              <button class="chip chip-5" data-val="5" type="button">$5</button>
+              <button class="chip chip-5 active" data-val="5" type="button">$5</button>
               <button class="chip chip-25" data-val="25" type="button">$25</button>
               <button class="chip chip-100" data-val="100" type="button">$100</button>
               <button class="chip chip-500" data-val="500" type="button">$500</button>
@@ -134,6 +145,15 @@
               <div class="rl-independence-note">Every spin is independent (1/37 per number)</div>
             </div>
           </div>
+
+          <!-- French Call Bets Quick Row -->
+          <div class="rl-call-row" id="rl-call-row">
+            <button class="rl-call-btn" data-call="voisins" type="button">Voisins <span>9u</span></button>
+            <button class="rl-call-btn" data-call="tiers" type="button">Tiers <span>6u</span></button>
+            <button class="rl-call-btn" data-call="orphelins" type="button">Orphelins <span>5u</span></button>
+            <button class="rl-call-btn" data-call="zeroGame" type="button">Zero <span>4u</span></button>
+          </div>
+          <div class="rl-inside-note hidden" id="rl-inside-note"></div>
 
           <!-- Betting Mat -->
           <div class="rl-board" id="rl-board">
@@ -194,7 +214,7 @@
         <div class="table-meta-bar sb-meta-bar">
           <span class="meta-text" id="sb-meta-info">6×5 Scatter Pays</span>
           <div class="sb-meta-toggles">
-            <button class="pill-toggle" id="sb-turbo-toggle" type="button">⚡ Turbo: OFF</button>
+            <button class="pill-toggle" id="sb-turbo-toggle" type="button">Speed: Normal</button>
             <button class="pill-toggle" id="sb-ante-toggle" type="button">Ante +25%: OFF</button>
           </div>
         </div>
@@ -205,12 +225,14 @@
             <div class="sb-hud-pill hidden" id="sb-fs-pill">
               FREE SPINS: <strong id="sb-fs-left">0</strong>
             </div>
+            <div class="sb-tumble-pill hidden" id="sb-tumble-pill">TUMBLE 1</div>
             <div class="sb-win-display" id="sb-status">Match 8+ anywhere to win!</div>
           </div>
 
           <!-- 6x5 Candy Grid -->
-          <div class="sb-grid-frame" id="sb-grid-frame">
+          <div class="sb-grid-frame" id="sb-grid-frame" title="Tap to fast-stop">
             <div class="sb-grid" id="sb-grid"></div>
+            <div class="sb-float-win hidden" id="sb-float-win"></div>
             <div class="sb-banner hidden" id="sb-banner"></div>
           </div>
 
@@ -304,8 +326,22 @@
                 <span class="stat-value" id="st-bj-surr">0</span>
               </div>
             </div>
+            <div class="stat-grid cols-3" style="margin-top:6px;">
+              <div class="stat-box compact">
+                <span class="stat-label">Side Bet $</span>
+                <span class="stat-value" id="st-bj-side-wag">$0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Side RTP</span>
+                <span class="stat-value" id="st-bj-side-rtp">—</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Side Hits</span>
+                <span class="stat-value gold" id="st-bj-side-hits">0</span>
+              </div>
+            </div>
             <p class="card-note">
-              Rules: 6-deck shoe (75% cut card), Dealer Stands on All 17 (S17), Blackjack pays 3:2, Double After Split (DAS), Split up to 4 hands, Late Surrender. Theoretical RTP with basic strategy: <strong>99.57%</strong> (0.43% house edge).
+              Rules: 6-deck shoe (75% cut card), Dealer Stands on All 17 (S17), Blackjack pays 3:2, Double After Split (DAS), Split up to 4 hands, Late Surrender, Even Money on BJ vs Ace. Theoretical RTP with basic strategy: <strong>99.57%</strong> (0.43% house edge).
             </p>
           </div>
 
@@ -344,7 +380,7 @@
               </div>
             </div>
             <p class="card-note">
-              Built on <code>slot-framework</code>: 6×5 Scatter Pays, Tumble cascades, 4+ 🍭 for 10 Free Spins (3+ retriggers +5), Candy Bombs (2×–100×) during Free Spins, Ante Bet (+25%), 100× Bonus Buy, 21,100× max win cap. Simulated RTP: ~94%–96%.
+              Built on <code>slot-framework</code>: 6×5 Scatter Pays, Tumble cascades, 4+ 🍭 for 10 Free Spins (3+ retriggers +5), Candy Bombs (2×–100×) during Free Spins, Ante Bet (+25%), 100× Bonus Buy, 21,100× max win cap. Simulated RTP: ~96.5% (target 96.48%).
             </p>
           </div>
 
@@ -367,15 +403,33 @@
                   <td>~0.43%</td>
                 </tr>
                 <tr>
-                  <td>BJ Insurance</td>
+                  <td>BJ Insurance (6d)</td>
                   <td>2:1</td>
-                  <td>30.8% (16/52)</td>
-                  <td>7.69%</td>
+                  <td>30.87% (96/311)</td>
+                  <td>7.40%</td>
+                </tr>
+                <tr>
+                  <td>BJ Perfect Pairs</td>
+                  <td>6 / 12 / 25:1</td>
+                  <td>7.47% any pair</td>
+                  <td>4.10%</td>
+                </tr>
+                <tr>
+                  <td>BJ 21+3 (6d)</td>
+                  <td>5–100:1</td>
+                  <td>7.50% any hand</td>
+                  <td>3.24%</td>
                 </tr>
                 <tr>
                   <td>Roulette Straight (1)</td>
                   <td>35:1</td>
                   <td>2.70% (1/37)</td>
+                  <td>2.70%</td>
+                </tr>
+                <tr>
+                  <td>Split / Street / Corner</td>
+                  <td>17 / 11 / 8:1</td>
+                  <td>2, 3, or 4 / 37</td>
                   <td>2.70%</td>
                 </tr>
                 <tr>
@@ -399,8 +453,8 @@
                 <tr>
                   <td>Sweet Bonanza (Sim)</td>
                   <td>up to 21,100×</td>
-                  <td>~43.9% hit</td>
-                  <td>~4%–6%</td>
+                  <td>~45.2% hit</td>
+                  <td>~3.5%–4.3%</td>
                 </tr>
               </tbody>
             </table>

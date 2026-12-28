@@ -261,6 +261,103 @@
   }
 
   // =========================================================================
+  // BLACKJACK SIDE BETS (6-deck standard Vegas/Evolution odds)
+  // =========================================================================
+  const SIDE_BET_ODDS = {
+    perfectPairs: {
+      perfect: { label: 'Perfect Pair', mult: 25 },
+      colored: { label: 'Colored Pair', mult: 12 },
+      mixed: { label: 'Mixed Pair', mult: 6 },
+      houseEdge: 4.10,
+      rtp: 95.90,
+    },
+    twentyOnePlus3: {
+      suitedTrips: { label: 'Suited Trips', mult: 100 },
+      straightFlush: { label: 'Straight Flush', mult: 40 },
+      trips: { label: 'Three of a Kind', mult: 30 },
+      straight: { label: 'Straight', mult: 10 },
+      flush: { label: 'Flush', mult: 5 },
+      houseEdge: 3.24,
+      rtp: 96.76,
+    },
+  };
+
+  function cardColor(card) {
+    return card.suit === 'hearts' || card.suit === 'diamonds' ? 'red' : 'black';
+  }
+
+  function rankOrderValue(rank) {
+    if (rank === 'A') return 14;
+    if (rank === 'K') return 13;
+    if (rank === 'Q') return 12;
+    if (rank === 'J') return 11;
+    return Number(rank);
+  }
+
+  // Perfect Pairs: evaluated on player's initial 2 cards
+  function evaluatePerfectPairs(cards, bet = 0) {
+    if (!cards || cards.length < 2 || bet <= 0) {
+      return { won: false, type: null, label: null, mult: 0, returned: 0, profit: -bet };
+    }
+    const [c1, c2] = cards;
+    if (c1.rank !== c2.rank) {
+      return { won: false, type: null, label: null, mult: 0, returned: 0, profit: -bet };
+    }
+    let type = 'mixed';
+    if (c1.suit === c2.suit) {
+      type = 'perfect';
+    } else if (cardColor(c1) === cardColor(c2)) {
+      type = 'colored';
+    }
+    const info = SIDE_BET_ODDS.perfectPairs[type];
+    const profit = bet * info.mult;
+    return {
+      won: true,
+      type,
+      label: info.label,
+      mult: info.mult,
+      returned: bet + profit,
+      profit,
+    };
+  }
+
+  // 21+3: evaluated on player's initial 2 cards + dealer's up-card
+  function evaluate21Plus3(playerCards, dealerUpCard, bet = 0) {
+    if (!playerCards || playerCards.length < 2 || !dealerUpCard || bet <= 0) {
+      return { won: false, type: null, label: null, mult: 0, returned: 0, profit: -bet };
+    }
+    const trio = [playerCards[0], playerCards[1], dealerUpCard];
+    const isFlush = trio[0].suit === trio[1].suit && trio[1].suit === trio[2].suit;
+    const isTrips = trio[0].rank === trio[1].rank && trio[1].rank === trio[2].rank;
+
+    const vals = trio.map((c) => rankOrderValue(c.rank)).sort((a, b) => a - b);
+    const isRegularStraight = vals[0] + 1 === vals[1] && vals[1] + 1 === vals[2];
+    const isWheelStraight = vals[0] === 2 && vals[1] === 3 && vals[2] === 14; // A-2-3
+    const isStraight = isRegularStraight || isWheelStraight;
+
+    let type = null;
+    if (isTrips && isFlush) type = 'suitedTrips';
+    else if (isStraight && isFlush) type = 'straightFlush';
+    else if (isTrips) type = 'trips';
+    else if (isStraight) type = 'straight';
+    else if (isFlush) type = 'flush';
+
+    if (!type) {
+      return { won: false, type: null, label: null, mult: 0, returned: 0, profit: -bet };
+    }
+    const info = SIDE_BET_ODDS.twentyOnePlus3[type];
+    const profit = bet * info.mult;
+    return {
+      won: true,
+      type,
+      label: info.label,
+      mult: info.mult,
+      returned: bet + profit,
+      profit,
+    };
+  }
+
+  // =========================================================================
   // EUROPEAN ROULETTE ENGINE (Single Zero 0..36, Optional La Partage)
   // =========================================================================
   const ROULETTE_WHEEL = [
@@ -301,6 +398,22 @@
       case 'straight':
         won = result === bet.value;
         payoutMult = 35;
+        break;
+      case 'split':
+        won = Array.isArray(bet.value) && bet.value.includes(result);
+        payoutMult = 17;
+        break;
+      case 'street':
+        won = Array.isArray(bet.value) && bet.value.includes(result);
+        payoutMult = 11;
+        break;
+      case 'corner':
+        won = Array.isArray(bet.value) && bet.value.includes(result);
+        payoutMult = 8;
+        break;
+      case 'line':
+        won = Array.isArray(bet.value) && bet.value.includes(result);
+        payoutMult = 5;
         break;
       case 'dozen':
         if (result >= 1 && result <= 36) {
@@ -357,6 +470,56 @@
     return { won: false, laPartageRefund: false, returned: 0, profit: -amount };
   }
 
+  // Standard European French call bets (unit counts shown for 1x base chip)
+  const ROULETTE_CALL_BETS = {
+    voisins: {
+      label: 'Voisins (9u)',
+      units: 9,
+      bets: [
+        { type: 'street', value: [0, 2, 3], mult: 2 },
+        { type: 'split', value: [4, 7], mult: 1 },
+        { type: 'split', value: [12, 15], mult: 1 },
+        { type: 'split', value: [18, 21], mult: 1 },
+        { type: 'split', value: [19, 22], mult: 1 },
+        { type: 'corner', value: [25, 26, 28, 29], mult: 2 },
+        { type: 'split', value: [32, 35], mult: 1 },
+      ],
+    },
+    tiers: {
+      label: 'Tiers (6u)',
+      units: 6,
+      bets: [
+        { type: 'split', value: [5, 8], mult: 1 },
+        { type: 'split', value: [10, 11], mult: 1 },
+        { type: 'split', value: [13, 16], mult: 1 },
+        { type: 'split', value: [23, 24], mult: 1 },
+        { type: 'split', value: [27, 30], mult: 1 },
+        { type: 'split', value: [33, 36], mult: 1 },
+      ],
+    },
+    orphelins: {
+      label: 'Orphelins (5u)',
+      units: 5,
+      bets: [
+        { type: 'straight', value: 1, mult: 1 },
+        { type: 'split', value: [6, 9], mult: 1 },
+        { type: 'split', value: [14, 17], mult: 1 },
+        { type: 'split', value: [17, 20], mult: 1 },
+        { type: 'split', value: [31, 34], mult: 1 },
+      ],
+    },
+    zeroGame: {
+      label: 'Zero Game (4u)',
+      units: 4,
+      bets: [
+        { type: 'split', value: [0, 3], mult: 1 },
+        { type: 'split', value: [12, 15], mult: 1 },
+        { type: 'straight', value: 26, mult: 1 },
+        { type: 'split', value: [32, 35], mult: 1 },
+      ],
+    },
+  };
+
   function settleRouletteBets(bets, result, laPartage = false) {
     let totalWagered = 0;
     let totalReturned = 0;
@@ -387,15 +550,20 @@
     NUM_DECKS,
     CUT_CARD_REMAINING,
     DEALER_BUST_PROB,
+    SIDE_BET_ODDS,
     createShoe,
     cardPoint,
+    cardColor,
     handValue,
     canSplitCards,
     getBasicStrategyHint,
     playDealerHand,
     settleBlackjackHand,
+    evaluatePerfectPairs,
+    evaluate21Plus3,
     ROULETTE_WHEEL,
     ROULETTE_RED,
+    ROULETTE_CALL_BETS,
     rouletteColor,
     spinRoulette,
     isEvenMoneyBet,

@@ -29,6 +29,9 @@
       bjPushes: 0,
       bjLosses: 0,
       bjSurrenders: 0,
+      bjSideWagered: 0,
+      bjSideReturned: 0,
+      bjSideHits: 0,
       rlSpins: 0,
       rlWagered: 0,
       rlReturned: 0,
@@ -45,8 +48,10 @@
     soundEnabled: true,
     showHint: false,
     laPartage: false,
-    sbTurbo: false,
+    sbSpeed: 'normal', // 'normal' | 'quick' | 'turbo'
     lastBjBet: 25,
+    lastBjPP: 0,
+    lastBj21p3: 0,
     lastRlBets: [],
     rlHistory: [],
     stats: defaultStats(),
@@ -68,8 +73,14 @@
         state.soundEnabled = parsed.soundEnabled !== false;
         state.showHint = !!parsed.showHint;
         state.laPartage = !!parsed.laPartage;
-        state.sbTurbo = !!parsed.sbTurbo;
+        if (parsed.sbSpeed === 'normal' || parsed.sbSpeed === 'quick' || parsed.sbSpeed === 'turbo') {
+          state.sbSpeed = parsed.sbSpeed;
+        } else {
+          state.sbSpeed = parsed.sbTurbo ? 'turbo' : 'normal';
+        }
         state.lastBjBet = Number(parsed.lastBjBet) || 25;
+        state.lastBjPP = Number(parsed.lastBjPP) || 0;
+        state.lastBj21p3 = Number(parsed.lastBj21p3) || 0;
         state.lastRlBets = Array.isArray(parsed.lastRlBets) ? parsed.lastRlBets : [];
         state.rlHistory = Array.isArray(parsed.rlHistory) ? parsed.rlHistory.slice(0, 12) : [];
         state.stats = Object.assign(defaultStats(), parsed.stats || {});
@@ -184,7 +195,10 @@
   let bj = {
     shoe: E.createShoe(E.NUM_DECKS),
     phase: 'betting', // 'betting' | 'insurance' | 'playing' | 'dealer' | 'done'
+    selectedChip: 5,
     pendingBet: 0,
+    pendingPP: 0,
+    pending21p3: 0,
     dealerCards: [],
     dealerHoleHidden: true,
     playerHands: [], // [{ cards, bet, isSplit, isSplitAce, surrendered, outcome, profit }]
@@ -192,6 +206,7 @@
     insuranceBet: 0,
     bannerText: '',
     bannerClass: '',
+    sideBannerText: '',
   };
 
   function bjUpdateShoeMeta() {
@@ -260,6 +275,14 @@
       banner.className = 'result-banner ' + bj.bannerClass;
     } else {
       banner.className = 'result-banner hidden';
+    }
+
+    const sideBanner = document.getElementById('bj-side-banner');
+    if (bj.sideBannerText) {
+      sideBanner.textContent = bj.sideBannerText;
+      sideBanner.classList.remove('hidden');
+    } else {
+      sideBanner.classList.add('hidden');
     }
 
     // Player hands
@@ -333,13 +356,26 @@
       hintPill.classList.add('hidden');
     }
 
-    // Insurance bar
+    // Insurance / Even Money bar
     const insBar = document.getElementById('bj-insurance-bar');
     if (bj.phase === 'insurance') {
+      const pIsBJ = bj.playerHands[0] && E.handValue(bj.playerHands[0].cards).isBlackjack;
       const insCost = Math.floor((bj.playerHands[0].bet / 2) * 100) / 100;
-      document.getElementById('bj-ins-detail').textContent =
-        `Cost ${fmtMoney(insCost)} • Pays 2:1 (7.69% house edge)`;
-      document.getElementById('bj-ins-yes').disabled = state.bankroll < insCost;
+      const insTitle = document.getElementById('bj-ins-title');
+      const insYes = document.getElementById('bj-ins-yes');
+      if (pIsBJ) {
+        insTitle.textContent = 'Even Money?';
+        document.getElementById('bj-ins-detail').textContent =
+          `Take guaranteed 1:1 (${fmtMoney(bj.playerHands[0].bet)}) • Same math as Insurance`;
+        insYes.textContent = 'Take 1:1';
+        insYes.disabled = false;
+      } else {
+        insTitle.textContent = 'Insurance?';
+        document.getElementById('bj-ins-detail').textContent =
+          `Cost ${fmtMoney(insCost)} • Pays 2:1 (6-deck ~7.4% edge)`;
+        insYes.textContent = 'Buy';
+        insYes.disabled = state.bankroll < insCost;
+      }
       insBar.classList.remove('hidden');
     } else {
       insBar.classList.add('hidden');
@@ -352,9 +388,16 @@
       betDock.classList.remove('hidden');
       playDock.classList.add('hidden');
       document.getElementById('bj-bet-amount').textContent = fmtMoney(bj.pendingBet);
-      document.getElementById('bj-deal-btn').disabled = bj.pendingBet < MIN_BET;
+      document.getElementById('bj-pp-val').textContent = fmtMoney(bj.pendingPP);
+      document.getElementById('bj-21p3-val').textContent = fmtMoney(bj.pending21p3);
+      document.getElementById('bj-pp-btn').classList.toggle('active', bj.pendingPP > 0);
+      document.getElementById('bj-21p3-btn').classList.toggle('active', bj.pending21p3 > 0);
+      const totalPending = bj.pendingBet + bj.pendingPP + bj.pending21p3;
+      document.getElementById('bj-deal-btn').disabled =
+        bj.pendingBet < MIN_BET || totalPending > state.bankroll;
+      const rebetCost = state.lastBjBet + state.lastBjPP + state.lastBj21p3;
       document.getElementById('bj-rebet').disabled =
-        state.lastBjBet < MIN_BET || state.bankroll < state.lastBjBet || bj.pendingBet > 0;
+        state.lastBjBet < MIN_BET || state.bankroll < rebetCost || totalPending > 0;
     } else {
       betDock.classList.add('hidden');
       playDock.classList.remove('hidden');
@@ -379,16 +422,24 @@
   }
 
   function bjStartDeal() {
-    if (bj.pendingBet < MIN_BET || bj.pendingBet > state.bankroll) return;
+    const totalPending = bj.pendingBet + bj.pendingPP + bj.pending21p3;
+    if (bj.pendingBet < MIN_BET || totalPending > state.bankroll) return;
     bjCheckReshuffle();
 
     const bet = bj.pendingBet;
+    const ppBet = bj.pendingPP;
+    const p3Bet = bj.pending21p3;
     state.lastBjBet = bet;
-    state.bankroll -= bet;
+    state.lastBjPP = ppBet;
+    state.lastBj21p3 = p3Bet;
+    state.bankroll -= totalPending;
     bj.pendingBet = 0;
+    bj.pendingPP = 0;
+    bj.pending21p3 = 0;
     bj.insuranceBet = 0;
     bj.bannerText = '';
     bj.bannerClass = '';
+    bj.sideBannerText = '';
     bj.dealerHoleHidden = true;
 
     const pCards = [bj.shoe.pop(), bj.shoe.pop()];
@@ -400,9 +451,41 @@
     A.card();
 
     const dUp = bj.dealerCards[0];
+
+    // Evaluate optional side bets immediately on deal (like real tables)
+    const sideMsgs = [];
+    if (ppBet > 0) {
+      const ppRes = E.evaluatePerfectPairs(pCards, ppBet);
+      state.stats.totalWagered += ppBet;
+      state.stats.bjSideWagered += ppBet;
+      if (ppRes.won) {
+        state.bankroll += ppRes.returned;
+        state.stats.totalReturned += ppRes.returned;
+        state.stats.bjSideReturned += ppRes.returned;
+        state.stats.bjSideHits += 1;
+        sideMsgs.push(`${ppRes.label} ${ppRes.mult}:1 (+${fmtMoney(ppRes.profit)})`);
+      }
+    }
+    if (p3Bet > 0) {
+      const p3Res = E.evaluate21Plus3(pCards, dUp, p3Bet);
+      state.stats.totalWagered += p3Bet;
+      state.stats.bjSideWagered += p3Bet;
+      if (p3Res.won) {
+        state.bankroll += p3Res.returned;
+        state.stats.totalReturned += p3Res.returned;
+        state.stats.bjSideReturned += p3Res.returned;
+        state.stats.bjSideHits += 1;
+        sideMsgs.push(`21+3 ${p3Res.label} ${p3Res.mult}:1 (+${fmtMoney(p3Res.profit)})`);
+      }
+    }
+    if (sideMsgs.length > 0) {
+      bj.sideBannerText = sideMsgs.join(' • ');
+      A.sideBetWin();
+    }
+
     const pVal = E.handValue(pCards);
 
-    // If dealer shows Ace, offer Insurance before peeking
+    // If dealer shows Ace, offer Insurance / Even Money before peeking
     if (dUp.rank === 'A') {
       bj.phase = 'insurance';
       renderBlackjack();
@@ -428,8 +511,37 @@
 
   function bjResolveInsurance(buy) {
     if (bj.phase !== 'insurance') return;
+    const pHand = bj.playerHands[0];
+    const pIsBJ = E.handValue(pHand.cards).isBlackjack;
+
+    // Even Money: player has natural BJ vs dealer Ace and accepts guaranteed 1:1
+    if (buy && pIsBJ) {
+      bj.dealerHoleHidden = false;
+      const ret = pHand.bet * 2;
+      state.bankroll += ret;
+      state.stats.bjHands += 1;
+      state.stats.bjWins += 1;
+      state.stats.bjBlackjacks += 1;
+      state.stats.totalWagered += pHand.bet;
+      state.stats.totalReturned += ret;
+      state.stats.currentStreak += 1;
+      if (state.stats.currentStreak > state.stats.bestStreak) {
+        state.stats.bestStreak = state.stats.currentStreak;
+      }
+      pHand.outcome = 'win';
+      pHand.profit = pHand.bet;
+      bj.bannerText = `EVEN MONEY +${fmtMoney(pHand.bet)}`;
+      bj.bannerClass = 'win';
+      bj.phase = 'done';
+      A.win();
+      saveState();
+      renderBlackjack();
+      checkAutoRefill(false);
+      return;
+    }
+
     if (buy) {
-      const cost = Math.floor((bj.playerHands[0].bet / 2) * 100) / 100;
+      const cost = Math.floor((pHand.bet / 2) * 100) / 100;
       if (state.bankroll >= cost) {
         state.bankroll -= cost;
         bj.insuranceBet = cost;
@@ -456,7 +568,7 @@
       showToast('No dealer Blackjack — insurance lost');
     }
 
-    if (E.handValue(bj.playerHands[0].cards).isBlackjack) {
+    if (pIsBJ) {
       bj.dealerHoleHidden = false;
       bjSettleAll();
       return;
@@ -559,13 +671,23 @@
     bjAdvanceHand();
   }
 
-  function bjDealerTurn() {
+  async function bjDealerTurn() {
+    bj.phase = 'dealer';
     bj.dealerHoleHidden = false;
+    A.card();
+    renderBlackjack();
+
     const anyLive = bj.playerHands.some(
       (h) => !h.surrendered && !E.handValue(h.cards).isBust
     );
     if (anyLive) {
-      E.playDealerHand(bj.dealerCards, bj.shoe);
+      await sbSleep(280);
+      while (E.handValue(bj.dealerCards).total < 17) {
+        bj.dealerCards.push(bj.shoe.pop());
+        A.card();
+        renderBlackjack();
+        await sbSleep(300);
+      }
     }
     bjSettleAll();
   }
@@ -648,17 +770,25 @@
     renderBlackjack();
   });
 
+  function bjResetIfDone() {
+    if (bj.phase === 'done') {
+      bj.phase = 'betting';
+      bj.dealerCards = [];
+      bj.playerHands = [];
+      bj.bannerText = '';
+      bj.sideBannerText = '';
+    }
+  }
+
   document.querySelectorAll('#bj-chip-rack .chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       if (bj.phase !== 'betting' && bj.phase !== 'done') return;
-      if (bj.phase === 'done') {
-        bj.phase = 'betting';
-        bj.dealerCards = [];
-        bj.playerHands = [];
-        bj.bannerText = '';
-      }
+      bjResetIfDone();
       const val = Number(chip.dataset.val);
-      if (bj.pendingBet + val > state.bankroll) {
+      bj.selectedChip = val;
+      document.querySelectorAll('#bj-chip-rack .chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      if (bj.pendingBet + bj.pendingPP + bj.pending21p3 + val > state.bankroll) {
         showToast('Not enough chips for that chip value');
         return;
       }
@@ -668,20 +798,53 @@
     });
   });
 
+  document.getElementById('bj-pp-btn').addEventListener('click', () => {
+    if (bj.phase !== 'betting' && bj.phase !== 'done') return;
+    bjResetIfDone();
+    const val = bj.selectedChip || MIN_BET;
+    if (bj.pendingBet + bj.pendingPP + bj.pending21p3 + val > state.bankroll) {
+      showToast('Not enough chips for side bet');
+      return;
+    }
+    bj.pendingPP += val;
+    A.chip();
+    renderBlackjack();
+  });
+
+  document.getElementById('bj-21p3-btn').addEventListener('click', () => {
+    if (bj.phase !== 'betting' && bj.phase !== 'done') return;
+    bjResetIfDone();
+    const val = bj.selectedChip || MIN_BET;
+    if (bj.pendingBet + bj.pendingPP + bj.pending21p3 + val > state.bankroll) {
+      showToast('Not enough chips for side bet');
+      return;
+    }
+    bj.pending21p3 += val;
+    A.chip();
+    renderBlackjack();
+  });
+
   document.getElementById('bj-clear-bet').addEventListener('click', () => {
     if (bj.phase !== 'betting' && bj.phase !== 'done') return;
     bj.pendingBet = 0;
+    bj.pendingPP = 0;
+    bj.pending21p3 = 0;
+    bj.sideBannerText = '';
     renderBlackjack();
   });
 
   document.getElementById('bj-rebet').addEventListener('click', () => {
     if (bj.phase !== 'betting' && bj.phase !== 'done') return;
-    if (state.lastBjBet < MIN_BET || state.bankroll < state.lastBjBet) return;
+    const needed = state.lastBjBet + state.lastBjPP + state.lastBj21p3;
+    if (state.lastBjBet < MIN_BET || state.bankroll < needed) return;
     bj.phase = 'betting';
     bj.dealerCards = [];
     bj.playerHands = [];
     bj.bannerText = '';
+    bj.sideBannerText = '';
     bj.pendingBet = state.lastBjBet;
+    bj.pendingPP = state.lastBjPP;
+    bj.pending21p3 = state.lastBj21p3;
     A.chip();
     renderBlackjack();
   });
@@ -881,9 +1044,17 @@
       const ease = 1 - Math.pow(1 - t, 3);
       wheelAngle = startWheelAngle + (endWheelAngle - startWheelAngle) * ease;
 
-      // Ball travels opposite direction then settles into top pocket
+      // Ball travels opposite direction, drops into pocket ring with a realistic fret bounce
       ballAngle = -Math.PI / 2 - (1 - ease) * Math.PI * 10;
-      ballRadiusRatio = t < 0.72 ? 0.9 : 0.9 - ((t - 0.72) / 0.28) * 0.2;
+      if (t < 0.68) {
+        ballRadiusRatio = 0.91;
+      } else if (t < 0.93) {
+        const dropT = (t - 0.68) / 0.25;
+        const bounce = Math.abs(Math.sin(dropT * Math.PI * 2.5)) * (1 - dropT) * 0.08;
+        ballRadiusRatio = 0.91 - dropT * 0.21 + bounce;
+      } else {
+        ballRadiusRatio = 0.7;
+      }
 
       const tickBucket = Math.floor((wheelAngle / slice) % 37);
       if (tickBucket !== lastTickBucket && t < 0.94) {
@@ -1004,6 +1175,18 @@
       }
     });
 
+    const insideNote = document.getElementById('rl-inside-note');
+    const insideBets = rl.bets.filter(
+      (b) => b.type === 'split' || b.type === 'street' || b.type === 'corner' || b.type === 'line'
+    );
+    if (insideBets.length > 0) {
+      const sumInside = insideBets.reduce((s, b) => s + b.amount, 0);
+      insideNote.textContent = `${insideBets.length} inside bet${insideBets.length > 1 ? 's' : ''} active (${fmtMoney(sumInside)}): splits/streets/corners`;
+      insideNote.classList.remove('hidden');
+    } else {
+      insideNote.classList.add('hidden');
+    }
+
     const total = rlTotalBet();
     document.getElementById('rl-bet-amount').textContent = fmtMoney(total);
     document.getElementById('rl-spin-btn').disabled = rl.spinning || total === 0;
@@ -1014,6 +1197,32 @@
   }
 
   // Roulette listeners
+  document.querySelectorAll('#rl-call-row .rl-call-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (rl.spinning) return;
+      const callKey = btn.dataset.call;
+      const def = E.ROULETTE_CALL_BETS && E.ROULETTE_CALL_BETS[callKey];
+      if (!def) return;
+      const unit = rl.selectedChip;
+      const totalCost = unit * def.units;
+      if (totalCost > state.bankroll) {
+        showToast(`Need ${fmtMoney(totalCost)} for ${def.label}`);
+        return;
+      }
+      state.bankroll -= totalCost;
+      def.bets.forEach((b) => {
+        rl.bets.push({
+          type: b.type,
+          value: Array.isArray(b.value) ? [...b.value] : b.value,
+          amount: unit * b.mult,
+        });
+      });
+      A.chip();
+      showToast(`${def.label}: ${fmtMoney(totalCost)} placed`);
+      renderRoulette();
+    });
+  });
+
   document.getElementById('rl-lapartage-toggle').addEventListener('click', () => {
     state.laPartage = !state.laPartage;
     saveState();
@@ -1045,14 +1254,16 @@
     betIdx: 2, // default $1.00
     ante: false,
     busy: false,
+    slamStop: false,
     inFreeSpins: false,
     fsLeft: 0,
     roundWin: 0,
     grid: null,
   };
 
-  function sbSleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+  function sbSleep(ms, allowSlam = true) {
+    const actual = allowSlam && sb.slamStop ? Math.min(ms, 45) : ms;
+    return new Promise((resolve) => setTimeout(resolve, actual));
   }
 
   function sbBaseBet() {
@@ -1064,41 +1275,70 @@
   }
 
   function sbTiming() {
-    if (state.sbTurbo) {
+    if (state.sbSpeed === 'turbo') {
       return {
-        reelDropDur: 160,
-        reelStagger: 16,
-        rowStagger: 6,
-        settleInitial: 220,
-        winHighlight: 210,
-        popDur: 110,
-        fallDur: 150,
-        fallStagger: 12,
-        settleAfterFall: 170,
-        noWinPause: 90,
-        bombReveal: 560,
-        fsTrigger: 700,
-        fsBetween: 160,
-        fsRetrigger: 650,
-        bonusComplete: 420,
+        exitDur: 90,
+        exitStagger: 6,
+        reelDropDur: 120,
+        reelStagger: 8,
+        rowStagger: 3,
+        settleInitial: 145,
+        winHighlight: 145,
+        popDur: 80,
+        fallDur: 110,
+        fallStagger: 8,
+        settleAfterFall: 130,
+        noWinPause: 55,
+        bombStep: 180,
+        bombReveal: 440,
+        fsTrigger: 620,
+        fsBetween: 110,
+        fsRetrigger: 520,
+        bonusComplete: 380,
       };
     }
+    if (state.sbSpeed === 'quick') {
+      return {
+        exitDur: 125,
+        exitStagger: 12,
+        reelDropDur: 190,
+        reelStagger: 18,
+        rowStagger: 6,
+        settleInitial: 250,
+        winHighlight: 230,
+        popDur: 120,
+        fallDur: 170,
+        fallStagger: 14,
+        settleAfterFall: 210,
+        noWinPause: 110,
+        bombStep: 260,
+        bombReveal: 680,
+        fsTrigger: 900,
+        fsBetween: 200,
+        fsRetrigger: 780,
+        bonusComplete: 520,
+      };
+    }
+    // Authentic Sweet Bonanza Normal speed: snappy drops & crisp tumbles
     return {
-      reelDropDur: 440,
-      reelStagger: 65,
-      rowStagger: 22,
-      settleInitial: 760,
-      winHighlight: 680,
-      popDur: 300,
-      fallDur: 400,
-      fallStagger: 35,
-      settleAfterFall: 520,
-      noWinPause: 260,
-      bombReveal: 1700,
-      fsTrigger: 1600,
-      fsBetween: 620,
-      fsRetrigger: 1450,
-      bonusComplete: 950,
+      exitDur: 165,
+      exitStagger: 18,
+      reelDropDur: 270,
+      reelStagger: 28,
+      rowStagger: 10,
+      settleInitial: 380,
+      winHighlight: 340,
+      popDur: 170,
+      fallDur: 240,
+      fallStagger: 20,
+      settleAfterFall: 310,
+      noWinPause: 150,
+      bombStep: 360,
+      bombReveal: 980,
+      fsTrigger: 1150,
+      fsBetween: 320,
+      fsRetrigger: 1050,
+      bonusComplete: 680,
     };
   }
 
@@ -1123,30 +1363,37 @@
       const newCount = 5 - survivors.length;
       for (let newRow = 0; newRow < 5; newRow++) {
         if (newRow < newCount) {
-          dropMap[reel][newRow] = newCount; // drops in from above top edge
+          dropMap[reel][newRow] = newCount;
           newSet.add(`${reel}:${newRow}`);
         } else {
           const oldRow = survivors[newRow - newCount];
-          dropMap[reel][newRow] = newRow - oldRow; // 0 if nothing popped below it
+          dropMap[reel][newRow] = newRow - oldRow;
         }
       }
     }
     return { dropMap, newSet };
   }
 
+  function sbCountScattersInGrid(grid) {
+    let c = 0;
+    for (let r = 0; r < 6; r++) {
+      for (let row = 0; row < 5; row++) {
+        if (grid[r]?.[row]?.sym === 'SCATTER') c++;
+      }
+    }
+    return c;
+  }
+
   function sbRenderGrid(grid, opts = {}) {
     const {
-      winPositions = [],
-      popPositions = [],
-      mode = 'static', // 'static' | 'initial' | 'tumble' | 'bomb'
+      mode = 'static', // 'static' | 'exit' | 'initial' | 'tumble' | 'bomb'
       prevWinPositions = null,
-    } = Array.isArray(opts) ? { winPositions: opts } : opts;
+      teaseScatters = false,
+    } = Array.isArray(opts) ? {} : opts;
 
     const T = sbTiming();
     const container = document.getElementById('sb-grid');
     container.innerHTML = '';
-    const winSet = new Set(winPositions.map((p) => `${p.reel}:${p.row}`));
-    const popSet = new Set(popPositions.map((p) => `${p.reel}:${p.row}`));
     const { dropMap, newSet } =
       mode === 'tumble' ? sbComputeDropDistances(prevWinPositions) : { dropMap: null, newSet: new Set() };
 
@@ -1159,10 +1406,13 @@
         const key = `${reel}:${row}`;
         let cls = 'sb-cell';
 
-        if (mode === 'initial') {
+        if (mode === 'exit') {
+          cls += ' reel-exit';
+          el.style.setProperty('--sb-dur', `${T.exitDur}ms`);
+          el.style.setProperty('--sb-delay', `${reel * T.exitStagger}ms`);
+        } else if (mode === 'initial') {
           cls += ' reel-drop';
           el.style.setProperty('--sb-dur', `${T.reelDropDur}ms`);
-          // Bottom rows land slightly earlier inside each staggered column
           const delay = reel * T.reelStagger + (4 - row) * T.rowStagger;
           el.style.setProperty('--sb-delay', `${delay}ms`);
         } else if (mode === 'tumble' && dropMap && dropMap[reel][row] > 0) {
@@ -1170,24 +1420,22 @@
           cls += ' gravity-fall';
           el.style.setProperty('--drop-dist', String(dist));
           el.style.setProperty('--drop-opacity', newSet.has(key) ? '0' : '1');
-          el.style.setProperty('--sb-dur', `${Math.min(540, T.fallDur + dist * 35)}ms`);
+          el.style.setProperty('--sb-dur', `${Math.min(360, T.fallDur + dist * 22)}ms`);
           el.style.setProperty('--sb-delay', `${reel * T.fallStagger}ms`);
         }
 
-        if (popSet.has(key)) {
-          cls += ' win-pop';
-          el.style.setProperty('--sb-dur', `${T.popDur}ms`);
-        } else if (winSet.has(key)) {
-          cls += ' win-hit';
+        if (cell.sym === 'SCATTER') {
+          cls += ' scatter-cell';
+          if (teaseScatters) cls += ' scatter-tease';
         }
-
-        if (cell.sym === 'SCATTER') cls += ' scatter-cell';
         if (cell.sym === 'BOMB') {
           cls += ' bomb-cell';
           if (mode === 'bomb') cls += ' bomb-activate';
         }
 
         el.className = cls;
+        el.dataset.reel = String(reel);
+        el.dataset.row = String(row);
         el.innerHTML = `<span>${meta.icon}</span>`;
         if (cell.sym === 'BOMB' && cell.mult > 0) {
           const badge = document.createElement('span');
@@ -1200,7 +1448,34 @@
     }
   }
 
-  function sbShowBanner(text, durationMs = 1300) {
+  // Zero-flicker in-place class updates so non-winning symbols stay rock steady
+  function sbMarkCells(positions, className, durationMs = null) {
+    const container = document.getElementById('sb-grid');
+    positions.forEach((p) => {
+      const el = container.querySelector(`.sb-cell[data-reel="${p.reel}"][data-row="${p.row}"]`);
+      if (!el) return;
+      el.classList.remove('reel-drop', 'gravity-fall', 'win-hit', 'win-pop');
+      if (durationMs !== null) {
+        el.style.setProperty('--sb-dur', `${durationMs}ms`);
+      }
+      void el.offsetWidth;
+      el.classList.add(className);
+    });
+  }
+
+  function sbShowFloatWin(text, durationMs = 460) {
+    const el = document.getElementById('sb-float-win');
+    el.textContent = text;
+    el.style.setProperty('--float-dur', `${durationMs}ms`);
+    el.classList.remove('hidden');
+    // Restart animation cleanly
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    setTimeout(() => el.classList.add('hidden'), durationMs + 40);
+  }
+
+  function sbShowBanner(text, durationMs = 1100) {
     const el = document.getElementById('sb-banner');
     el.textContent = text;
     el.classList.remove('hidden');
@@ -1218,9 +1493,17 @@
     document.getElementById('sb-bet-value').textContent = fmtMoney(cost);
     document.getElementById('sb-buy-cost').textContent = fmtMoney(buyCost);
 
-    const turboBtn = document.getElementById('sb-turbo-toggle');
-    turboBtn.textContent = state.sbTurbo ? '⚡ Turbo: ON' : '⚡ Turbo: OFF';
-    turboBtn.classList.toggle('on', state.sbTurbo);
+    const speedBtn = document.getElementById('sb-turbo-toggle');
+    if (state.sbSpeed === 'turbo') {
+      speedBtn.textContent = '⚡⚡ Turbo';
+      speedBtn.classList.add('on');
+    } else if (state.sbSpeed === 'quick') {
+      speedBtn.textContent = '⚡ Quick';
+      speedBtn.classList.add('on');
+    } else {
+      speedBtn.textContent = 'Speed: Normal';
+      speedBtn.classList.remove('on');
+    }
 
     const anteBtn = document.getElementById('sb-ante-toggle');
     anteBtn.textContent = sb.ante ? 'Ante +25%: ON' : 'Ante +25%: OFF';
@@ -1246,10 +1529,21 @@
 
   async function sbPlaySpinResult(res, statusPrefix = '') {
     const multBadge = document.getElementById('sb-mult-badge');
-    multBadge.classList.add('hidden');
+    const tumblePill = document.getElementById('sb-tumble-pill');
     const tumbleInfo = document.getElementById('sb-tumble-info');
+    multBadge.classList.add('hidden');
+    tumblePill.classList.add('hidden');
+
     let runningMultWin = 0;
     let prevWinPos = null;
+    let teasedScatters = false;
+    sb.slamStop = false;
+
+    // 0) Rapidly drop old symbols out the bottom on new spin
+    if (sb.grid && state.sbSpeed !== 'turbo') {
+      sbRenderGrid(sb.grid, { mode: 'exit' });
+      await sbSleep(sbTiming().exitDur + 20);
+    }
 
     for (let i = 0; i < res.steps.length; i++) {
       const T = sbTiming();
@@ -1257,14 +1551,23 @@
       const winPos = [];
       step.wins.forEach((w) => winPos.push(...w.positions));
 
+      const scatterCount = sbCountScattersInGrid(step.grid);
+      const shouldTease = scatterCount >= 3;
+
       if (i === 0) {
-        sbRenderGrid(step.grid, { mode: 'initial' });
-        A.card();
+        sbRenderGrid(step.grid, { mode: 'initial', teaseScatters: shouldTease });
+        A.reelLand(0);
+        setTimeout(() => A.reelLand(3), Math.min(T.reelStagger * 3, 90));
         await sbSleep(T.settleInitial);
       } else {
-        sbRenderGrid(step.grid, { mode: 'tumble', prevWinPositions: prevWinPos });
-        A.card();
+        sbRenderGrid(step.grid, { mode: 'tumble', prevWinPositions: prevWinPos, teaseScatters: shouldTease });
+        A.reelLand(Math.min(5, i));
         await sbSleep(T.settleAfterFall);
+      }
+
+      if (shouldTease && !teasedScatters) {
+        teasedScatters = true;
+        A.scatterTease();
       }
 
       if (step.stepWin <= 0) {
@@ -1275,22 +1578,29 @@
         break;
       }
 
-      // 1) Highlight winning cluster clearly
-      sbRenderGrid(step.grid, { winPositions: winPos, mode: 'static' });
+      // 1) Highlight winning cluster IN-PLACE (no DOM rebuild flicker!)
+      sbMarkCells(winPos, 'win-hit');
       runningMultWin += step.stepWin;
+      const stepAmt = step.stepWin * res.baseBet;
+
+      tumblePill.textContent = `TUMBLE ${i + 1}`;
+      tumblePill.classList.remove('hidden');
 
       const summary = step.wins
         .map((w) => `${w.count}× ${SB.SYMBOLS[w.symbol].icon}`)
         .join('  ');
-      tumbleInfo.textContent = `${summary} (+${fmtMoney(step.stepWin * res.baseBet)})`;
+      tumbleInfo.textContent = `${summary} (+${fmtMoney(stepAmt)})`;
       document.getElementById('sb-status').textContent =
         `Tumble win: ${fmtMoney(runningMultWin * res.baseBet)}`;
-      A.chip();
+
+      sbShowFloatWin(`+${fmtMoney(stepAmt)}`, Math.max(240, T.winHighlight + T.popDur));
+      A.tumblePop(i);
       await sbSleep(T.winHighlight);
 
-      // 2) Pop/explode winning symbols while surviving symbols hold steady
-      sbRenderGrid(step.grid, { popPositions: winPos, mode: 'static' });
-      await sbSleep(sbTiming().popDur);
+      // 2) Pop/burst ONLY winning cells while surviving symbols hold rock steady
+      sbMarkCells(winPos, 'win-pop', T.popDur);
+      A.candyBurst();
+      await sbSleep(T.popDur);
 
       prevWinPos = winPos;
     }
@@ -1299,9 +1609,27 @@
     sb.grid = res.finalGrid;
 
     if (res.bombMult > 0 && res.rawWinMult > 0) {
-      sbRenderGrid(res.finalGrid, { mode: 'bomb' });
-      multBadge.textContent = `×${res.bombMult}`;
+      // Sequential bomb collect animation just like real Sweet Bonanza!
+      sbRenderGrid(res.finalGrid, { mode: 'static' });
+      const bombs = [];
+      for (let r = 0; r < 6; r++) {
+        for (let row = 0; row < 5; row++) {
+          const c = res.finalGrid[r]?.[row];
+          if (c && c.sym === 'BOMB' && c.mult > 0) {
+            bombs.push({ reel: r, row, mult: c.mult });
+          }
+        }
+      }
+      let runningBombSum = 0;
       multBadge.classList.remove('hidden');
+      for (const b of bombs) {
+        runningBombSum += b.mult;
+        sbMarkCells([b], 'bomb-activate');
+        multBadge.textContent = `×${runningBombSum}`;
+        A.bombPop(b.mult);
+        await sbSleep(T.bombStep);
+      }
+
       A.blackjack();
       sbShowBanner(`BOMBS ×${res.bombMult}! +${fmtMoney(res.payout)}`, T.bombReveal);
       document.getElementById('sb-status').textContent =
@@ -1309,18 +1637,19 @@
       await sbSleep(T.bombReveal);
       sbRenderGrid(res.finalGrid, { mode: 'static' });
     } else if (res.payout > 0) {
-      sbRenderGrid(res.finalGrid, { mode: 'static' });
+      sbRenderGrid(res.finalGrid, { mode: 'static', teaseScatters: res.scatterCount >= 4 });
       if (res.multiplierWin >= 10) A.blackjack();
       else A.win();
       document.getElementById('sb-status').textContent = `WIN ${fmtMoney(res.payout)}`;
     } else {
-      sbRenderGrid(res.finalGrid, { mode: 'static' });
+      sbRenderGrid(res.finalGrid, { mode: 'static', teaseScatters: res.scatterCount >= 4 });
       tumbleInfo.textContent = '4+ 🍭 = 10 Free Spins (3+ retriggers +5)';
     }
 
     if (res.scatterWinMult > 0) {
       tumbleInfo.textContent = `${res.scatterCount}× 🍭 Scatter pay +${fmtMoney(res.scatterWinMult * res.baseBet)}`;
     }
+    tumblePill.classList.add('hidden');
   }
 
   async function sbStartRound(buyBonus = false) {
@@ -1333,6 +1662,7 @@
     }
 
     sb.busy = true;
+    sb.slamStop = false;
     sb.roundWin = 0;
     state.bankroll -= cost;
     state.stats.totalWagered += cost;
@@ -1358,7 +1688,7 @@
       A.blackjack();
       const tStart = sbTiming().fsTrigger;
       sbShowBanner(`🎉 ${sb.fsLeft} FREE SPINS!`, tStart);
-      await sbSleep(tStart + 50);
+      await sbSleep(tStart + 50, false);
 
       let capped = first.capped;
       while (sb.fsLeft > 0 && !capped) {
@@ -1380,7 +1710,7 @@
           A.blackjack();
           const tRetrig = sbTiming().fsRetrigger;
           sbShowBanner(`🍭 +${fs.freeSpinsAwarded} FREE SPINS!`, tRetrig);
-          await sbSleep(tRetrig + 50);
+          await sbSleep(tRetrig + 50, false);
         } else {
           await sbSleep(sbTiming().fsBetween);
         }
@@ -1390,7 +1720,7 @@
       const tDone = sbTiming().bonusComplete;
       sbShowBanner(`BONUS WIN: ${fmtMoney(sb.roundWin)}`, tDone + 700);
       document.getElementById('sb-status').textContent = `Bonus complete: +${fmtMoney(sb.roundWin)}`;
-      await sbSleep(tDone);
+      await sbSleep(tDone, false);
     }
 
     if (sb.roundWin > 0) {
@@ -1403,17 +1733,32 @@
     }
 
     sb.busy = false;
+    sb.slamStop = false;
     saveState();
     renderBonanzaControls();
     checkAutoRefill(false);
   }
 
+  // Tap grid while spinning to fast-stop (authentic slam-stop feel)
+  document.getElementById('sb-grid-frame').addEventListener('click', () => {
+    if (sb.busy && !sb.slamStop) {
+      sb.slamStop = true;
+    }
+  });
+
   document.getElementById('sb-turbo-toggle').addEventListener('click', () => {
-    state.sbTurbo = !state.sbTurbo;
+    const order = ['normal', 'quick', 'turbo'];
+    const idx = order.indexOf(state.sbSpeed);
+    state.sbSpeed = order[(idx + 1) % order.length];
     A.chip();
     saveState();
     renderBonanzaControls();
-    showToast(state.sbTurbo ? '⚡ Turbo spins enabled' : 'Normal spin speed');
+    const labels = {
+      normal: 'Normal speed (authentic tumble)',
+      quick: '⚡ Quick spin speed',
+      turbo: '⚡⚡ Turbo spin speed',
+    };
+    showToast(labels[state.sbSpeed]);
   });
   document.getElementById('sb-ante-toggle').addEventListener('click', () => {
     if (sb.busy || sb.inFreeSpins) return;
@@ -1459,6 +1804,10 @@
     document.getElementById('st-bj-pushes').textContent = String(s.bjPushes);
     document.getElementById('st-bj-losses').textContent = String(s.bjLosses);
     document.getElementById('st-bj-surr').textContent = String(s.bjSurrenders);
+    document.getElementById('st-bj-side-wag').textContent = fmtMoney(s.bjSideWagered);
+    document.getElementById('st-bj-side-rtp').textContent =
+      s.bjSideWagered > 0 ? ((s.bjSideReturned / s.bjSideWagered) * 100).toFixed(1) + '%' : '—';
+    document.getElementById('st-bj-side-hits').textContent = String(s.bjSideHits);
 
     document.getElementById('st-rl-spins').textContent = String(s.rlSpins);
     document.getElementById('st-rl-rtp').textContent =
@@ -1478,6 +1827,9 @@
     }
     state.bankroll = STARTING_BANKROLL;
     bj.pendingBet = 0;
+    bj.pendingPP = 0;
+    bj.pending21p3 = 0;
+    bj.sideBannerText = '';
     rl.bets = [];
     saveState();
     updateBankrollUI();
@@ -1497,8 +1849,13 @@
     state.bankroll = STARTING_BANKROLL;
     state.rlHistory = [];
     state.lastRlBets = [];
+    state.lastBjPP = 0;
+    state.lastBj21p3 = 0;
     state.stats = defaultStats();
     bj.pendingBet = 0;
+    bj.pendingPP = 0;
+    bj.pending21p3 = 0;
+    bj.sideBannerText = '';
     rl.bets = [];
     saveState();
     updateBankrollUI();
@@ -1520,7 +1877,7 @@
   drawRouletteWheel(wheelAngle);
   // Seed initial pretty Bonanza board
   sb.grid = sbGame.spin({ bet: 1 }).finalGrid;
-  sbRenderGrid(sb.grid, [], false);
+  sbRenderGrid(sb.grid, { mode: 'static' });
   renderBonanzaControls();
   renderStats();
   checkAutoRefill(false);

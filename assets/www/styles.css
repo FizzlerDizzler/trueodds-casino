@@ -606,6 +606,73 @@ html, body {
   gap: 5px;
 }
 
+.side-result-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(147, 51, 234, 0.92), rgba(88, 28, 135, 0.92));
+  border: 1.5px solid #FDE047;
+  color: #FEF08A;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.bj-side-bets-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.side-bet-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(212, 175, 55, 0.45);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.side-bet-pill.active {
+  background: rgba(212, 175, 55, 0.18);
+  border-style: solid;
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.25);
+}
+
+.side-bet-pill:active {
+  transform: scale(0.97);
+}
+
+.sb-pill-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #E5EFEA;
+  line-height: 1.15;
+}
+
+.sb-pill-title small {
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sb-pill-val {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Buttons */
 .btn {
   border: none;
@@ -853,6 +920,51 @@ html, body {
   font-size: 9.5px;
   color: rgba(212, 228, 220, 0.72);
   line-height: 1.25;
+}
+
+.rl-call-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 5px;
+}
+
+.rl-call-btn {
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: rgba(10, 28, 20, 0.7);
+  color: var(--gold-bright);
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.rl-call-btn span {
+  font-size: 8px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.rl-call-btn:active {
+  background: rgba(212, 175, 55, 0.25);
+  transform: scale(0.96);
+}
+
+.rl-inside-note {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #FDE68A;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 6px;
+  padding: 3px 7px;
+  margin-bottom: 5px;
+  text-align: center;
 }
 
 /* Roulette Board */
@@ -1164,6 +1276,18 @@ html, body {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
 
+.sb-tumble-pill {
+  background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
+  color: #fff;
+  border: 1.5px solid #BAE6FD;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
 .sb-win-display {
   font-size: 13px;
   font-weight: 800;
@@ -1183,6 +1307,7 @@ html, body {
   border: 2.5px solid rgba(253, 224, 71, 0.72);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(255, 255, 255, 0.18);
   overflow: hidden;
+  cursor: pointer;
 }
 
 .sb-grid {
@@ -1193,11 +1318,19 @@ html, body {
   width: 100%;
   aspect-ratio: 6 / 5;
   overflow: hidden;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.08) 16.2%,
+    rgba(0, 0, 0, 0.06) 16.2%,
+    rgba(0, 0, 0, 0.06) 16.66%
+  );
+  border-radius: 8px;
 }
 
 .sb-cell {
   border-radius: 9px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(252, 231, 243, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(252, 231, 243, 0.9) 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.95);
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.2);
   display: flex;
@@ -1208,52 +1341,76 @@ html, body {
   font-size: clamp(20px, 6.6vw, 30px);
   line-height: 1;
   will-change: transform, opacity;
+  transform-origin: center bottom;
 }
 
-/* Initial staggered reel drop-in from above */
+/* Old symbols rapidly exit downward on a new spin (like real Sweet Bonanza) */
+.sb-cell.reel-exit {
+  animation: sbReelExit var(--sb-dur, 180ms) cubic-bezier(0.55, 0.05, 0.85, 0.35) both;
+  animation-delay: var(--sb-delay, 0ms);
+}
+
+@keyframes sbReelExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(240%);
+  }
+}
+
+/* Snappy gravity drop-in with subtle squash/bounce on impact */
 .sb-cell.reel-drop {
-  animation: sbReelDrop var(--sb-dur, 420ms) cubic-bezier(0.22, 0.85, 0.34, 1.06) both;
+  animation: sbReelDrop var(--sb-dur, 260ms) cubic-bezier(0.32, 0.0, 0.67, 1.0) both;
   animation-delay: var(--sb-delay, 0ms);
 }
 
 @keyframes sbReelDrop {
   0% {
     opacity: 0;
-    transform: translateY(-220%);
+    transform: translateY(-230%) scaleY(1.08) scaleX(0.95);
+  }
+  15% {
+    opacity: 1;
   }
   72% {
     opacity: 1;
-    transform: translateY(6%);
+    transform: translateY(7%) scaleY(0.89) scaleX(1.07);
   }
   88% {
-    transform: translateY(-2%);
+    transform: translateY(-3%) scaleY(1.03) scaleX(0.98);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scaleY(1) scaleX(1);
   }
 }
 
 /* Gravity fall for surviving & newly tumbled-in symbols */
 .sb-cell.gravity-fall {
-  animation: sbGravityFall var(--sb-dur, 380ms) cubic-bezier(0.26, 0.82, 0.32, 1.05) both;
+  animation: sbGravityFall var(--sb-dur, 240ms) cubic-bezier(0.3, 0.0, 0.68, 1.0) both;
   animation-delay: var(--sb-delay, 0ms);
 }
 
 @keyframes sbGravityFall {
   0% {
-    transform: translateY(calc(-1 * var(--drop-dist, 1) * 108%));
+    transform: translateY(calc(-1 * var(--drop-dist, 1) * 108%)) scaleY(1.04);
     opacity: var(--drop-opacity, 1);
   }
-  76% {
-    transform: translateY(5%);
+  15% {
     opacity: 1;
   }
-  90% {
-    transform: translateY(-2%);
+  74% {
+    transform: translateY(6%) scaleY(0.9) scaleX(1.06);
+    opacity: 1;
+  }
+  89% {
+    transform: translateY(-2.5%) scaleY(1.02) scaleX(0.99);
   }
   100% {
-    transform: translateY(0);
+    transform: translateY(0) scaleY(1) scaleX(1);
     opacity: 1;
   }
 }
@@ -1264,35 +1421,35 @@ html, body {
   border-color: #FFFFFF;
   box-shadow: 0 0 14px rgba(253, 224, 71, 0.98), 0 0 0 2px #F59E0B;
   z-index: 3;
-  animation: sbPulse 0.34s ease-in-out infinite alternate;
+  animation: sbPulse 0.19s ease-in-out infinite alternate;
 }
 
 @keyframes sbPulse {
-  from { transform: scale(1.03); }
-  to { transform: scale(1.1); }
+  from { transform: scale(1.04); filter: brightness(1.05); }
+  to { transform: scale(1.13); filter: brightness(1.2); }
 }
 
-/* Pop/burst out when cleared before gravity drop */
+/* Crisp pop/burst out before gravity fall */
 .sb-cell.win-pop {
   background: linear-gradient(180deg, #FEF08A 0%, #FB923C 100%);
   border-color: #FFFFFF;
   z-index: 4;
-  animation: sbPopOut var(--sb-dur, 290ms) ease-in forwards;
+  animation: sbPopOut var(--sb-dur, 170ms) ease-in forwards;
 }
 
 @keyframes sbPopOut {
   0% {
-    transform: scale(1.08);
+    transform: scale(1.1);
     opacity: 1;
-    filter: brightness(1.2);
+    filter: brightness(1.25);
   }
-  40% {
-    transform: scale(1.22);
+  38% {
+    transform: scale(1.28);
     opacity: 0.95;
-    filter: brightness(1.45);
+    filter: brightness(1.6);
   }
   100% {
-    transform: scale(0.18);
+    transform: scale(0.08);
     opacity: 0;
   }
 }
@@ -1303,6 +1460,16 @@ html, body {
   box-shadow: 0 0 8px rgba(244, 114, 182, 0.8);
 }
 
+.sb-cell.scatter-tease {
+  z-index: 4;
+  animation: sbScatterTease 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes sbScatterTease {
+  from { transform: scale(1.02); box-shadow: 0 0 10px rgba(253, 224, 71, 0.8); }
+  to { transform: scale(1.12); box-shadow: 0 0 20px rgba(244, 114, 182, 1); }
+}
+
 .sb-cell.bomb-cell {
   background: radial-gradient(circle at 35% 30%, #FDE047 0%, #F97316 55%, #BE123C 100%);
   border-color: #FFFFFF;
@@ -1311,17 +1478,17 @@ html, body {
 
 .sb-cell.bomb-activate {
   z-index: 5;
-  animation: sbBombBoom 0.45s ease-in-out infinite alternate;
+  animation: sbBombBoom 0.28s ease-in-out infinite alternate;
 }
 
 @keyframes sbBombBoom {
   from {
-    transform: scale(1.06);
-    box-shadow: 0 0 12px rgba(253, 224, 71, 0.85);
+    transform: scale(1.08);
+    box-shadow: 0 0 14px rgba(253, 224, 71, 0.9);
   }
   to {
-    transform: scale(1.2);
-    box-shadow: 0 0 22px rgba(254, 240, 138, 1);
+    transform: scale(1.24);
+    box-shadow: 0 0 24px rgba(254, 240, 138, 1);
   }
 }
 
@@ -1338,6 +1505,40 @@ html, body {
   border-radius: 4px;
   padding: 1px 0;
   letter-spacing: 0.2px;
+}
+
+.sb-float-win {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(22px, 7.5vw, 32px);
+  font-weight: 900;
+  color: #FEF08A;
+  text-shadow: 0 3px 0 #9A3412, 0 6px 16px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+  z-index: 9;
+  white-space: nowrap;
+  animation: sbFloatPop var(--float-dur, 480ms) cubic-bezier(0.2, 0.9, 0.3, 1.15) forwards;
+}
+
+@keyframes sbFloatPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -35%) scale(0.55);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -52%) scale(1.12);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(1.0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -82%) scale(0.92);
+  }
 }
 
 .sb-banner {
