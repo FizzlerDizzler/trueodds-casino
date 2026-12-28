@@ -1,0 +1,16 @@
+# Build intermediates (keep signed APK out of git or attach via Release)
+build/classes/
+build/dex/
+build/gen/
+build/compiled_res/
+build/compiled_res.zip
+build/unsigned.apk
+build/aligned.apk
+
+# Never commit local signing keys
+*.keystore
+*.jks
+
+# OS / editor clutter
+.DS_Store
+*.swp

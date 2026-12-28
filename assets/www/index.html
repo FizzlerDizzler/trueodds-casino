@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1F16" />
+  <title>TrueOdds Casino</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-suit">♠</span>
+        <span class="brand-name">TrueOdds</span>
+        <span class="brand-tag">FREE PLAY</span>
+      </div>
+      <div class="header-right">
+        <div class="bankroll-pill" id="bankroll-pill" title="Play-money bankroll">
+          <span class="bankroll-label">CHIPS</span>
+          <span class="bankroll-value" id="bankroll-value">$1,000</span>
+        </div>
+        <button class="icon-btn" id="sound-toggle" aria-label="Toggle sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast" aria-live="polite"></div>
+
+    <!-- Main Views -->
+    <main class="main-content">
+      <!-- ==================== BLACKJACK VIEW ==================== -->
+      <section id="view-blackjack" class="view active" aria-label="Blackjack Table">
+        <div class="table-meta-bar">
+          <span class="meta-text" id="bj-shoe-info">6-Deck • S17 • 3:2 • 312 left</span>
+          <button class="pill-toggle" id="bj-hint-toggle" type="button">Hint: OFF</button>
+        </div>
+
+        <div class="felt-table bj-table">
+          <!-- Dealer Area -->
+          <div class="hand-zone dealer-zone">
+            <div class="zone-header">
+              <span class="zone-label">DEALER</span>
+              <span class="score-badge" id="bj-dealer-score">—</span>
+              <span class="bust-note" id="bj-dealer-bust"></span>
+            </div>
+            <div class="card-row" id="bj-dealer-cards"></div>
+          </div>
+
+          <!-- Center Banner & Strategy Hint -->
+          <div class="bj-center">
+            <div class="result-banner hidden" id="bj-banner"></div>
+            <div class="hint-pill hidden" id="bj-hint-pill"></div>
+          </div>
+
+          <!-- Player Area (supports split up to 4 hands) -->
+          <div class="hand-zone player-zone">
+            <div class="player-hands" id="bj-player-hands"></div>
+          </div>
+
+          <!-- Insurance Prompt Overlay -->
+          <div class="insurance-bar hidden" id="bj-insurance-bar">
+            <div class="ins-copy">
+              <strong>Insurance?</strong>
+              <span id="bj-ins-detail">Dealer shows Ace • Pays 2:1 (7.69% house edge)</span>
+            </div>
+            <div class="ins-actions">
+              <button class="btn btn-gold btn-sm" id="bj-ins-yes" type="button">Buy</button>
+              <button class="btn btn-ghost btn-sm" id="bj-ins-no" type="button">No Thanks</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Controls: Betting OR Playing -->
+        <div class="control-dock">
+          <!-- Betting Mode -->
+          <div id="bj-bet-controls" class="bet-controls">
+            <div class="bet-summary-row">
+              <div class="bet-total">
+                <span class="label">BET</span>
+                <span class="value" id="bj-bet-amount">$0</span>
+              </div>
+              <div class="bet-quick-btns">
+                <button class="btn btn-ghost btn-xs" id="bj-clear-bet" type="button">Clear</button>
+                <button class="btn btn-ghost btn-xs" id="bj-rebet" type="button">Rebet</button>
+              </div>
+              <button class="btn btn-gold btn-deal" id="bj-deal-btn" type="button" disabled>DEAL</button>
+            </div>
+            <div class="chip-rack" id="bj-chip-rack">
+              <button class="chip chip-5" data-val="5" type="button">$5</button>
+              <button class="chip chip-25" data-val="25" type="button">$25</button>
+              <button class="chip chip-100" data-val="100" type="button">$100</button>
+              <button class="chip chip-500" data-val="500" type="button">$500</button>
+              <button class="chip chip-1000" data-val="1000" type="button">$1K</button>
+            </div>
+          </div>
+
+          <!-- Playing Mode -->
+          <div id="bj-play-controls" class="play-controls hidden">
+            <div class="action-grid">
+              <button class="btn btn-action btn-hit" id="bj-hit-btn" type="button">HIT</button>
+              <button class="btn btn-action btn-stand" id="bj-stand-btn" type="button">STAND</button>
+              <button class="btn btn-action btn-double" id="bj-double-btn" type="button">DOUBLE</button>
+              <button class="btn btn-action btn-split" id="bj-split-btn" type="button">SPLIT</button>
+            </div>
+            <div class="secondary-action-row">
+              <button class="btn btn-ghost btn-xs" id="bj-surrender-btn" type="button">Surrender (½ back)</button>
+              <span class="edge-caption">Optimal house edge: ~0.43%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ROULETTE VIEW ==================== -->
+      <section id="view-roulette" class="view" aria-label="European Roulette Table">
+        <div class="table-meta-bar">
+          <span class="meta-text" id="rl-edge-info">Single Zero • 2.70% edge</span>
+          <button class="pill-toggle" id="rl-lapartage-toggle" type="button">La Partage: OFF</button>
+        </div>
+
+        <div class="rl-scroll">
+          <!-- Wheel + History -->
+          <div class="rl-top-panel">
+            <div class="wheel-wrap">
+              <canvas id="rl-wheel" width="240" height="240"></canvas>
+              <div class="wheel-pointer">▼</div>
+              <div class="wheel-center-result" id="rl-result-badge">—</div>
+            </div>
+            <div class="rl-side-info">
+              <div class="rl-status" id="rl-status">Place bets &amp; spin</div>
+              <div class="rl-history-label">LAST SPINS</div>
+              <div class="rl-history" id="rl-history"></div>
+              <div class="rl-independence-note">Every spin is independent (1/37 per number)</div>
+            </div>
+          </div>
+
+          <!-- Betting Mat -->
+          <div class="rl-board" id="rl-board">
+            <button class="rl-cell rl-green rl-zero" data-type="straight" data-val="0" type="button">
+              <span>0</span>
+            </button>
+
+            <div class="rl-numbers-grid" id="rl-numbers-grid"></div>
+
+            <div class="rl-cols-row">
+              <button class="rl-cell rl-outside" data-type="column" data-val="1" type="button">2:1 Col 1</button>
+              <button class="rl-cell rl-outside" data-type="column" data-val="2" type="button">2:1 Col 2</button>
+              <button class="rl-cell rl-outside" data-type="column" data-val="3" type="button">2:1 Col 3</button>
+            </div>
+
+            <div class="rl-dozens-row">
+              <button class="rl-cell rl-outside" data-type="dozen" data-val="1" type="button">1st 12</button>
+              <button class="rl-cell rl-outside" data-type="dozen" data-val="2" type="button">2nd 12</button>
+              <button class="rl-cell rl-outside" data-type="dozen" data-val="3" type="button">3rd 12</button>
+            </div>
+
+            <div class="rl-even-row">
+              <button class="rl-cell rl-outside" data-type="low" data-val="low" type="button">1–18</button>
+              <button class="rl-cell rl-outside" data-type="even" data-val="even" type="button">EVEN</button>
+              <button class="rl-cell rl-red-bg rl-outside" data-type="red" data-val="red" type="button">RED</button>
+              <button class="rl-cell rl-black-bg rl-outside" data-type="black" data-val="black" type="button">BLACK</button>
+              <button class="rl-cell rl-outside" data-type="odd" data-val="odd" type="button">ODD</button>
+              <button class="rl-cell rl-outside" data-type="high" data-val="high" type="button">19–36</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Roulette Control Dock -->
+        <div class="control-dock">
+          <div class="bet-summary-row">
+            <div class="bet-total">
+              <span class="label">TOTAL BET</span>
+              <span class="value" id="rl-bet-amount">$0</span>
+            </div>
+            <div class="bet-quick-btns">
+              <button class="btn btn-ghost btn-xs" id="rl-undo-btn" type="button">Undo</button>
+              <button class="btn btn-ghost btn-xs" id="rl-clear-btn" type="button">Clear</button>
+              <button class="btn btn-ghost btn-xs" id="rl-rebet-btn" type="button">Rebet</button>
+            </div>
+            <button class="btn btn-gold btn-deal" id="rl-spin-btn" type="button" disabled>SPIN</button>
+          </div>
+          <div class="chip-rack" id="rl-chip-rack">
+            <button class="chip chip-5 active" data-val="5" type="button">$5</button>
+            <button class="chip chip-25" data-val="25" type="button">$25</button>
+            <button class="chip chip-100" data-val="100" type="button">$100</button>
+            <button class="chip chip-500" data-val="500" type="button">$500</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ODDS & STATS VIEW ==================== -->
+      <section id="view-stats" class="view" aria-label="Odds and Statistics">
+        <div class="stats-scroll">
+          <div class="card">
+            <h2 class="card-title">Session Summary</h2>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <span class="stat-label">Net Profit / Loss</span>
+                <span class="stat-value" id="st-net">$0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Observed RTP</span>
+                <span class="stat-value" id="st-rtp">—</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Total Wagered</span>
+                <span class="stat-value" id="st-wagered">$0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Peak Bankroll</span>
+                <span class="stat-value" id="st-peak">$1,000</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Free Refills</span>
+                <span class="stat-value" id="st-refills">0</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Best Win Streak</span>
+                <span class="stat-value" id="st-streak">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Blackjack Record</h2>
+            <div class="stat-grid cols-3">
+              <div class="stat-box compact">
+                <span class="stat-label">Hands</span>
+                <span class="stat-value" id="st-bj-hands">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Wins</span>
+                <span class="stat-value" id="st-bj-wins">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Blackjacks</span>
+                <span class="stat-value gold" id="st-bj-bjs">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Pushes</span>
+                <span class="stat-value" id="st-bj-pushes">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Losses</span>
+                <span class="stat-value" id="st-bj-losses">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Surr.</span>
+                <span class="stat-value" id="st-bj-surr">0</span>
+              </div>
+            </div>
+            <p class="card-note">
+              Rules: 6-deck shoe (75% cut card), Dealer Stands on All 17 (S17), Blackjack pays 3:2, Double After Split (DAS), Split up to 4 hands, Late Surrender. Theoretical RTP with basic strategy: <strong>99.57%</strong> (0.43% house edge).
+            </p>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">European Roulette Record</h2>
+            <div class="stat-grid cols-3">
+              <div class="stat-box compact">
+                <span class="stat-label">Spins</span>
+                <span class="stat-value" id="st-rl-spins">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">RTP</span>
+                <span class="stat-value" id="st-rl-rtp">—</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">La Partage</span>
+                <span class="stat-value gold" id="st-rl-lp">0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">True Odds Reference</h2>
+            <table class="odds-table">
+              <thead>
+                <tr>
+                  <th>Bet</th>
+                  <th>Payout</th>
+                  <th>True Prob.</th>
+                  <th>House Edge</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>BJ Main Hand (BS)</td>
+                  <td>1:1 / 3:2</td>
+                  <td>~42.2% win*</td>
+                  <td>~0.43%</td>
+                </tr>
+                <tr>
+                  <td>BJ Insurance</td>
+                  <td>2:1</td>
+                  <td>30.8% (16/52)</td>
+                  <td>7.69%</td>
+                </tr>
+                <tr>
+                  <td>Roulette Straight (1)</td>
+                  <td>35:1</td>
+                  <td>2.70% (1/37)</td>
+                  <td>2.70%</td>
+                </tr>
+                <tr>
+                  <td>Dozen / Column (12)</td>
+                  <td>2:1</td>
+                  <td>32.43% (12/37)</td>
+                  <td>2.70%</td>
+                </tr>
+                <tr>
+                  <td>Even Money (18)</td>
+                  <td>1:1</td>
+                  <td>48.65% (18/37)</td>
+                  <td>2.70%</td>
+                </tr>
+                <tr>
+                  <td>Even Money (La Partage)</td>
+                  <td>1:1 / ½ on 0</td>
+                  <td>48.65% win</td>
+                  <td>1.35%</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="card-note">
+              *Blackjack also pushes ~8.5% of hands; doubles, splits, and 3:2 natural payouts offset the ~49.3% loss rate.
+            </p>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Fairness &amp; Free Play</h2>
+            <p class="card-note">
+              All card shuffles and roulette spins use OS-level cryptographic randomness (<code>SecureRandom</code> on Android, rejection-sampled Web Crypto in browsers) with zero outcome rigging, zero near-miss manipulation, and zero real-money wagering. Play-money chips automatically refill to $1,000 when depleted.
+            </p>
+            <div class="reset-row">
+              <button class="btn btn-ghost btn-sm" id="st-refill-btn" type="button">Reset Chips ($1,000)</button>
+              <button class="btn btn-danger btn-sm" id="st-reset-all-btn" type="button">Reset All Stats</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Game navigation">
+      <button class="nav-btn active" data-target="blackjack" type="button">
+        <span class="nav-icon">🂡</span>
+        <span class="nav-label">Blackjack</span>
+      </button>
+      <button class="nav-btn" data-target="roulette" type="button">
+        <span class="nav-icon">◎</span>
+        <span class="nav-label">Roulette</span>
+      </button>
+      <button class="nav-btn" data-target="stats" type="button">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Odds &amp; Stats</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
