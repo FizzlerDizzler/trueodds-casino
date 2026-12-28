@@ -45,6 +45,7 @@
     soundEnabled: true,
     showHint: false,
     laPartage: false,
+    sbTurbo: false,
     lastBjBet: 25,
     lastRlBets: [],
     rlHistory: [],
@@ -67,6 +68,7 @@
         state.soundEnabled = parsed.soundEnabled !== false;
         state.showHint = !!parsed.showHint;
         state.laPartage = !!parsed.laPartage;
+        state.sbTurbo = !!parsed.sbTurbo;
         state.lastBjBet = Number(parsed.lastBjBet) || 25;
         state.lastRlBets = Array.isArray(parsed.lastRlBets) ? parsed.lastRlBets : [];
         state.rlHistory = Array.isArray(parsed.rlHistory) ? parsed.rlHistory.slice(0, 12) : [];
@@ -1061,10 +1063,92 @@
     return sb.ante ? sbBaseBet() * 1.25 : sbBaseBet();
   }
 
-  function sbRenderGrid(grid, winPositions = [], animateDrop = false) {
+  function sbTiming() {
+    if (state.sbTurbo) {
+      return {
+        reelDropDur: 160,
+        reelStagger: 16,
+        rowStagger: 6,
+        settleInitial: 220,
+        winHighlight: 210,
+        popDur: 110,
+        fallDur: 150,
+        fallStagger: 12,
+        settleAfterFall: 170,
+        noWinPause: 90,
+        bombReveal: 560,
+        fsTrigger: 700,
+        fsBetween: 160,
+        fsRetrigger: 650,
+        bonusComplete: 420,
+      };
+    }
+    return {
+      reelDropDur: 440,
+      reelStagger: 65,
+      rowStagger: 22,
+      settleInitial: 760,
+      winHighlight: 680,
+      popDur: 300,
+      fallDur: 400,
+      fallStagger: 35,
+      settleAfterFall: 520,
+      noWinPause: 260,
+      bombReveal: 1700,
+      fsTrigger: 1600,
+      fsBetween: 620,
+      fsRetrigger: 1450,
+      bonusComplete: 950,
+    };
+  }
+
+  /**
+   * Compute how many rows each cell in the NEW grid fell after `prevWinPositions` popped.
+   * Matches the exact tumble refill logic in sweet-bonanza.js:
+   * surviving cells drop down to fill popped slots; new cells enter from above the top.
+   */
+  function sbComputeDropDistances(prevWinPositions) {
+    const dropMap = Array.from({ length: 6 }, () => new Array(5).fill(0));
+    const newSet = new Set();
+    if (!prevWinPositions || prevWinPositions.length === 0) return { dropMap, newSet };
+
+    const removed = new Set(prevWinPositions.map((p) => `${p.reel}:${p.row}`));
+    for (let reel = 0; reel < 6; reel++) {
+      const survivors = [];
+      for (let row = 0; row < 5; row++) {
+        if (!removed.has(`${reel}:${row}`)) {
+          survivors.push(row);
+        }
+      }
+      const newCount = 5 - survivors.length;
+      for (let newRow = 0; newRow < 5; newRow++) {
+        if (newRow < newCount) {
+          dropMap[reel][newRow] = newCount; // drops in from above top edge
+          newSet.add(`${reel}:${newRow}`);
+        } else {
+          const oldRow = survivors[newRow - newCount];
+          dropMap[reel][newRow] = newRow - oldRow; // 0 if nothing popped below it
+        }
+      }
+    }
+    return { dropMap, newSet };
+  }
+
+  function sbRenderGrid(grid, opts = {}) {
+    const {
+      winPositions = [],
+      popPositions = [],
+      mode = 'static', // 'static' | 'initial' | 'tumble' | 'bomb'
+      prevWinPositions = null,
+    } = Array.isArray(opts) ? { winPositions: opts } : opts;
+
+    const T = sbTiming();
     const container = document.getElementById('sb-grid');
     container.innerHTML = '';
     const winSet = new Set(winPositions.map((p) => `${p.reel}:${p.row}`));
+    const popSet = new Set(popPositions.map((p) => `${p.reel}:${p.row}`));
+    const { dropMap, newSet } =
+      mode === 'tumble' ? sbComputeDropDistances(prevWinPositions) : { dropMap: null, newSet: new Set() };
 
     // Render row-major (5 rows × 6 columns) for CSS Grid
     for (let row = 0; row < 5; row++) {
@@ -1072,11 +1156,37 @@
         const cell = grid[reel]?.[row] || { sym: 'BANANA', mult: 0 };
         const meta = SB.SYMBOLS[cell.sym] || SB.SYMBOLS.BANANA;
         const el = document.createElement('div');
+        const key = `${reel}:${row}`;
         let cls = 'sb-cell';
-        if (animateDrop) cls += ' drop-in';
-        if (winSet.has(`${reel}:${row}`)) cls += ' win-hit';
+
+        if (mode === 'initial') {
+          cls += ' reel-drop';
+          el.style.setProperty('--sb-dur', `${T.reelDropDur}ms`);
+          // Bottom rows land slightly earlier inside each staggered column
+          const delay = reel * T.reelStagger + (4 - row) * T.rowStagger;
+          el.style.setProperty('--sb-delay', `${delay}ms`);
+        } else if (mode === 'tumble' && dropMap && dropMap[reel][row] > 0) {
+          const dist = dropMap[reel][row];
+          cls += ' gravity-fall';
+          el.style.setProperty('--drop-dist', String(dist));
+          el.style.setProperty('--drop-opacity', newSet.has(key) ? '0' : '1');
+          el.style.setProperty('--sb-dur', `${Math.min(540, T.fallDur + dist * 35)}ms`);
+          el.style.setProperty('--sb-delay', `${reel * T.fallStagger}ms`);
+        }
+
+        if (popSet.has(key)) {
+          cls += ' win-pop';
+          el.style.setProperty('--sb-dur', `${T.popDur}ms`);
+        } else if (winSet.has(key)) {
+          cls += ' win-hit';
+        }
+
         if (cell.sym === 'SCATTER') cls += ' scatter-cell';
-        if (cell.sym === 'BOMB') cls += ' bomb-cell';
+        if (cell.sym === 'BOMB') {
+          cls += ' bomb-cell';
+          if (mode === 'bomb') cls += ' bomb-activate';
+        }
+
         el.className = cls;
         el.innerHTML = `<span>${meta.icon}</span>`;
         if (cell.sym === 'BOMB' && cell.mult > 0) {
@@ -1108,6 +1218,10 @@
     document.getElementById('sb-bet-value').textContent = fmtMoney(cost);
     document.getElementById('sb-buy-cost').textContent = fmtMoney(buyCost);
 
+    const turboBtn = document.getElementById('sb-turbo-toggle');
+    turboBtn.textContent = state.sbTurbo ? '⚡ Turbo: ON' : '⚡ Turbo: OFF';
+    turboBtn.classList.toggle('on', state.sbTurbo);
+
     const anteBtn = document.getElementById('sb-ante-toggle');
     anteBtn.textContent = sb.ante ? 'Ante +25%: ON' : 'Ante +25%: OFF';
     anteBtn.classList.toggle('on', sb.ante);
@@ -1135,25 +1249,34 @@
     multBadge.classList.add('hidden');
     const tumbleInfo = document.getElementById('sb-tumble-info');
     let runningMultWin = 0;
+    let prevWinPos = null;
 
     for (let i = 0; i < res.steps.length; i++) {
+      const T = sbTiming();
       const step = res.steps[i];
       const winPos = [];
       step.wins.forEach((w) => winPos.push(...w.positions));
 
-      sbRenderGrid(step.grid, [], i > 0 || true);
-      A.card();
+      if (i === 0) {
+        sbRenderGrid(step.grid, { mode: 'initial' });
+        A.card();
+        await sbSleep(T.settleInitial);
+      } else {
+        sbRenderGrid(step.grid, { mode: 'tumble', prevWinPositions: prevWinPos });
+        A.card();
+        await sbSleep(T.settleAfterFall);
+      }
 
       if (step.stepWin <= 0) {
         if (i === 0) {
           document.getElementById('sb-status').textContent = statusPrefix || 'No match — spin again';
-          await sbSleep(140);
+          await sbSleep(T.noWinPause);
         }
         break;
       }
 
-      await sbSleep(220);
-      sbRenderGrid(step.grid, winPos, false);
+      // 1) Highlight winning cluster clearly
+      sbRenderGrid(step.grid, { winPositions: winPos, mode: 'static' });
       runningMultWin += step.stepWin;
 
       const summary = step.wins
@@ -1163,26 +1286,35 @@
       document.getElementById('sb-status').textContent =
         `Tumble win: ${fmtMoney(runningMultWin * res.baseBet)}`;
       A.chip();
-      await sbSleep(440);
+      await sbSleep(T.winHighlight);
+
+      // 2) Pop/explode winning symbols while surviving symbols hold steady
+      sbRenderGrid(step.grid, { popPositions: winPos, mode: 'static' });
+      await sbSleep(sbTiming().popDur);
+
+      prevWinPos = winPos;
     }
 
-    // Show final settled grid (includes bombs & scatters)
-    sbRenderGrid(res.finalGrid, [], false);
+    const T = sbTiming();
     sb.grid = res.finalGrid;
 
     if (res.bombMult > 0 && res.rawWinMult > 0) {
+      sbRenderGrid(res.finalGrid, { mode: 'bomb' });
       multBadge.textContent = `×${res.bombMult}`;
       multBadge.classList.remove('hidden');
       A.blackjack();
-      sbShowBanner(`BOMBS ×${res.bombMult}! +${fmtMoney(res.payout)}`, 1250);
+      sbShowBanner(`BOMBS ×${res.bombMult}! +${fmtMoney(res.payout)}`, T.bombReveal);
       document.getElementById('sb-status').textContent =
         `${fmtMoney(res.rawWinMult * res.baseBet)} × ${res.bombMult} = ${fmtMoney(res.payout)}`;
-      await sbSleep(1250);
+      await sbSleep(T.bombReveal);
+      sbRenderGrid(res.finalGrid, { mode: 'static' });
     } else if (res.payout > 0) {
+      sbRenderGrid(res.finalGrid, { mode: 'static' });
       if (res.multiplierWin >= 10) A.blackjack();
       else A.win();
       document.getElementById('sb-status').textContent = `WIN ${fmtMoney(res.payout)}`;
     } else {
+      sbRenderGrid(res.finalGrid, { mode: 'static' });
       tumbleInfo.textContent = '4+ 🍭 = 10 Free Spins (3+ retriggers +5)';
     }
 
@@ -1224,8 +1356,9 @@
       sb.fsLeft = first.freeSpinsAwarded;
       renderBonanzaControls();
       A.blackjack();
-      sbShowBanner(`🎉 ${sb.fsLeft} FREE SPINS!`, 1500);
-      await sbSleep(1550);
+      const tStart = sbTiming().fsTrigger;
+      sbShowBanner(`🎉 ${sb.fsLeft} FREE SPINS!`, tStart);
+      await sbSleep(tStart + 50);
 
       let capped = first.capped;
       while (sb.fsLeft > 0 && !capped) {
@@ -1245,17 +1378,19 @@
           sb.fsLeft += fs.freeSpinsAwarded;
           renderBonanzaControls();
           A.blackjack();
-          sbShowBanner(`🍭 +${fs.freeSpinsAwarded} FREE SPINS!`, 1300);
-          await sbSleep(1350);
+          const tRetrig = sbTiming().fsRetrigger;
+          sbShowBanner(`🍭 +${fs.freeSpinsAwarded} FREE SPINS!`, tRetrig);
+          await sbSleep(tRetrig + 50);
         } else {
-          await sbSleep(420);
+          await sbSleep(sbTiming().fsBetween);
         }
       }
 
       sb.inFreeSpins = false;
-      sbShowBanner(`BONUS WIN: ${fmtMoney(sb.roundWin)}`, 1800);
+      const tDone = sbTiming().bonusComplete;
+      sbShowBanner(`BONUS WIN: ${fmtMoney(sb.roundWin)}`, tDone + 700);
       document.getElementById('sb-status').textContent = `Bonus complete: +${fmtMoney(sb.roundWin)}`;
-      await sbSleep(800);
+      await sbSleep(tDone);
     }
 
     if (sb.roundWin > 0) {
@@ -1273,6 +1408,13 @@
     checkAutoRefill(false);
   }
 
+  document.getElementById('sb-turbo-toggle').addEventListener('click', () => {
+    state.sbTurbo = !state.sbTurbo;
+    A.chip();
+    saveState();
+    renderBonanzaControls();
+    showToast(state.sbTurbo ? '⚡ Turbo spins enabled' : 'Normal spin speed');
+  });
   document.getElementById('sb-ante-toggle').addEventListener('click', () => {
     if (sb.busy || sb.inFreeSpins) return;
     sb.ante = !sb.ante;
