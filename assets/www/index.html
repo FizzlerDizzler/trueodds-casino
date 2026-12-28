@@ -189,6 +189,57 @@
         </div>
       </section>
 
+      <!-- ==================== SWEET BONANZA VIEW ==================== -->
+      <section id="view-bonanza" class="view" aria-label="Sweet Bonanza Slot">
+        <div class="table-meta-bar sb-meta-bar">
+          <span class="meta-text" id="sb-meta-info">6×5 Scatter Pays • Tumble</span>
+          <button class="pill-toggle" id="sb-ante-toggle" type="button">Ante +25%: OFF</button>
+        </div>
+
+        <div class="sb-stage">
+          <!-- Status & Free Spins HUD -->
+          <div class="sb-hud">
+            <div class="sb-hud-pill hidden" id="sb-fs-pill">
+              FREE SPINS: <strong id="sb-fs-left">0</strong>
+            </div>
+            <div class="sb-win-display" id="sb-status">Match 8+ anywhere to win!</div>
+          </div>
+
+          <!-- 6x5 Candy Grid -->
+          <div class="sb-grid-frame" id="sb-grid-frame">
+            <div class="sb-grid" id="sb-grid"></div>
+            <div class="sb-banner hidden" id="sb-banner"></div>
+          </div>
+
+          <!-- Tumble / Multiplier Strip -->
+          <div class="sb-tumble-bar">
+            <span id="sb-tumble-info">4+ 🍭 = 10 Free Spins (3+ retriggers +5)</span>
+            <span class="sb-mult-badge hidden" id="sb-mult-badge">×1</span>
+          </div>
+        </div>
+
+        <!-- Bonanza Control Dock -->
+        <div class="control-dock sb-dock">
+          <div class="sb-controls-row">
+            <div class="sb-bet-stepper">
+              <button class="btn btn-ghost btn-xs" id="sb-bet-minus" type="button">−</button>
+              <div class="sb-bet-readout">
+                <span class="label" id="sb-bet-label">BET</span>
+                <span class="value" id="sb-bet-value">$1.00</span>
+              </div>
+              <button class="btn btn-ghost btn-xs" id="sb-bet-plus" type="button">+</button>
+            </div>
+
+            <button class="btn btn-buy-bonus" id="sb-buy-btn" type="button">
+              <span>BUY BONUS</span>
+              <strong id="sb-buy-cost">$100</strong>
+            </button>
+
+            <button class="btn btn-gold btn-sb-spin" id="sb-spin-btn" type="button">SPIN</button>
+          </div>
+        </div>
+      </section>
+
       <!-- ==================== ODDS & STATS VIEW ==================== -->
       <section id="view-stats" class="view" aria-label="Odds and Statistics">
         <div class="stats-scroll">
@@ -274,6 +325,27 @@
           </div>
 
           <div class="card">
+            <h2 class="card-title">Sweet Bonanza Record</h2>
+            <div class="stat-grid cols-3">
+              <div class="stat-box compact">
+                <span class="stat-label">Spins</span>
+                <span class="stat-value" id="st-sb-spins">0</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">RTP</span>
+                <span class="stat-value" id="st-sb-rtp">—</span>
+              </div>
+              <div class="stat-box compact">
+                <span class="stat-label">Bonuses</span>
+                <span class="stat-value gold" id="st-sb-bonuses">0</span>
+              </div>
+            </div>
+            <p class="card-note">
+              Built on <code>slot-framework</code>: 6×5 Scatter Pays, Tumble cascades, 4+ 🍭 for 10 Free Spins (3+ retriggers +5), Candy Bombs (2×–100×) during Free Spins, Ante Bet (+25%), 100× Bonus Buy, 21,100× max win cap. Simulated RTP: ~94%–96%.
+            </p>
+          </div>
+
+          <div class="card">
             <h2 class="card-title">True Odds Reference</h2>
             <table class="odds-table">
               <thead>
@@ -321,6 +393,12 @@
                   <td>48.65% win</td>
                   <td>1.35%</td>
                 </tr>
+                <tr>
+                  <td>Sweet Bonanza (Sim)</td>
+                  <td>up to 21,100×</td>
+                  <td>~43.9% hit</td>
+                  <td>~4%–6%</td>
+                </tr>
               </tbody>
             </table>
             <p class="card-note">
@@ -331,7 +409,7 @@
           <div class="card">
             <h2 class="card-title">Fairness &amp; Free Play</h2>
             <p class="card-note">
-              All card shuffles and roulette spins use OS-level cryptographic randomness (<code>SecureRandom</code> on Android, rejection-sampled Web Crypto in browsers) with zero outcome rigging, zero near-miss manipulation, and zero real-money wagering. Play-money chips automatically refill to $1,000 when depleted.
+              All card shuffles, roulette spins, and slot drops use OS-level cryptographic randomness (<code>SecureRandom</code> on Android, rejection-sampled Web Crypto in browsers) with zero outcome rigging and zero real-money wagering. Play-money chips automatically refill to $1,000 when depleted.
             </p>
             <div class="reset-row">
               <button class="btn btn-ghost btn-sm" id="st-refill-btn" type="button">Reset Chips ($1,000)</button>
@@ -352,14 +430,23 @@
         <span class="nav-icon">◎</span>
         <span class="nav-label">Roulette</span>
       </button>
+      <button class="nav-btn" data-target="bonanza" type="button">
+        <span class="nav-icon">🍭</span>
+        <span class="nav-label">Bonanza</span>
+      </button>
       <button class="nav-btn" data-target="stats" type="button">
         <span class="nav-icon">📊</span>
-        <span class="nav-label">Odds &amp; Stats</span>
+        <span class="nav-label">Odds</span>
       </button>
     </nav>
   </div>
 
   <script src="engine.js"></script>
+  <script src="slots/rng.js"></script>
+  <script src="slots/evaluators.js"></script>
+  <script src="slots/modifiers.js"></script>
+  <script src="slots/engine.js"></script>
+  <script src="slots/sweet-bonanza.js"></script>
   <script src="audio.js"></script>
   <script src="app.js"></script>
 </body>
